@@ -13,6 +13,9 @@ import { isCentered, noFalloff, performedBy } from './Performance';
 import { callsLandingOn, rebirthOf } from './Summons';
 import { CONSUMABLES, consumableAbility } from '../data/consumables';
 
+/** The chance a foe that could step out of a grand summon's area stays in it anyway (0.59.0). */
+export const LEAVES_ANYWAY = 0.15;
+
 /** What a planner may use beyond the unit's own abilities (0.31.0). */
 export interface PlanOptions {
   /** No raising the fallen this turn (the side has used its raises). */
@@ -463,6 +466,23 @@ export function planTurn(unit: Unit, units: Unit[], grid: BattleGrid, opts: Plan
    * What the ground at a tile is worth to end the turn on (0.48.0): stay off embers and miasma,
    * a hurt unit heads for a spring, and both sides want the zone a hold objective is about.
    */
+  /**
+   * The chance a foe is still within `aoe` of (ax, az) when a grand summon lands (0.59.0): sure when
+   * it can't move (asleep or held) or every tile it can reach is in the area; otherwise small,
+   * since a foe steps out when it can (a share-of-tiles estimate still left Tidewyrms hitting
+   * nobody a third of the time).
+   */
+  const reachCache = new Map<string, { x: number; z: number }[]>();
+  const stayChance = (v: Unit, ax: number, az: number, aoe: number): number => {
+    if (v.statuses.some((st) => st.type === 'sleep' || st.type === 'immobilize')) return 1;
+    let reach = reachCache.get(v.id);
+    if (!reach) {
+      reach = [{ x: v.x, z: v.z }, ...grid.getReachableTiles(v, units)];
+      reachCache.set(v.id, reach);
+    }
+    // The foes' own walk steers hard away from a marked area, so a foe with any way out takes it
+    return reach.every((t) => Math.abs(t.x - ax) + Math.abs(t.z - az) <= aoe) ? 1 : LEAVES_ANYWAY;
+  };
   const groundScore = (x: number, z: number): number => {
     let s = 0;
     const tile = grid.getTile(x, z);
@@ -635,7 +655,12 @@ export function planTurn(unit: Unit, units: Unit[], grid: BattleGrid, opts: Plan
           if (victims.length === 0 && fallen.length === 0) continue;
 
           const kills = new Set<string>();
-          let score = scoreAbility(unit, ability, victims, grid, { x: ax, z: az }, units, kills) + groundWorth(unit, ability, isCentered(ability) ? tile.x : ax, isCentered(ability) ? tile.z : az, units, grid)
+          // A grand summon lands a turn later (0.59.0): count each foe by the chance it is still in the
+          // area then. Foes see the call coming and step out when they can, so the old flat 0.7 left
+          // Summoners calling at empty ground (in the duels, 127 of 161 Elder Wyrms hit nobody)
+          let score = (ability.charge && ability.power > 0
+            ? victims.reduce((t, v) => t + scoreAbility(unit, ability, [v], grid, { x: ax, z: az }, units, kills) * (isFoe(v, unit) ? stayChance(v, ax, az, ability.aoe) : 1), 0)
+            : scoreAbility(unit, ability, victims, grid, { x: ax, z: az }, units, kills)) + groundWorth(unit, ability, isCentered(ability) ? tile.x : ax, isCentered(ability) ? tile.z : az, units, grid)
             + (raise && fallen.length ? scoreAbility(unit, raise, fallen, grid, { x: ax, z: az }, units) : 0);
           if (score <= 0) continue;
           // Items are few: keep them for when they matter
@@ -652,9 +677,9 @@ export function planTurn(unit: Unit, units: Unit[], grid: BattleGrid, opts: Plan
             }
             score -= risk(tile.x, tile.z, hpAfter, kills);
           }
-          // A grand summon lands on the caster's next turn, and its targets can see it coming
-          // (0.24.0): worth less than the same blow now, but it doesn't cost this turn's move
-          if (ability.charge) score *= 0.7;
+          // A grand summon lands on the caster's next turn (0.24.0): a heal for allies is worth a bit
+          // less than one now; a blow is already weighed by who will still be there (stayChance)
+          if (ability.charge && ability.power <= 0) score *= 0.7;
           // A performance plays again on the next turns if the performer stays put
           if (ability.performance) score *= 1.4;
           // A Master signature can be used once a battle: keep it for a moment that matters

@@ -71,7 +71,7 @@ Then each plan gets small adjustments:
 | Self-only buff (Bulwark, Focus) (0.20) | `−0.6 × walking distance to the nearest foe`, so it is cast on the way in |
 | A performance (song or dance) (0.22) | ×1.4: it plays again on the next turns. Aimed at the performer's own tile, never range-checked |
 | A Master signature (0.23) | −30: once a battle, so it waits for a group or a target that matters (only player units have them, so this shapes AUTO) |
-| A grand summon (0.24) | ×0.7: it lands next turn and its targets can move. Cinderwing scores its heal and its raises together, and counts against the enemy raise cap |
+| A grand summon (0.24; 0.59) | Each foe in the area counts by its chance of still being there when it lands: in full if it can't move or every tile it can reach is in the area, else ×0.15 (it steps out). A healing call (Cinderwing) is ×0.7, and scores its heal and its raises together; it counts against the enemy raise cap |
 | Standing where a foe's grand summon will land (0.24) | −30 per call (−50 on the fallback walk), so units get clear of the marked area |
 | Still performing (0.22): moving, or any other action | −12 each, so a song isn't dropped for a small gain; with nothing worth doing, the performer stays put instead of advancing |
 
@@ -158,6 +158,7 @@ With a Hold objective (`zone`, 0.48) a unit's walk heads for the zone first and 
 | AUTO (`holdBack`) won't walk a healthy unit into a deadly spot with nothing to hit; without it, it walks on | `tests/hold-back.test.ts` |
 | With `guardZone`, a unit walks as if there were no zone; without it, it heads for the zone | `tests/story-ground.test.ts` |
 | Toward a hold zone, the squad leans that way but doesn't race straight at it | `tests/mirror-duels.test.ts` |
+| A Summoner strikes now when foes can step out of a grand summon, and calls one on sleeping foes | `tests/summoner-aim.test.ts` |
 | A Sapper walls off a foe from a hurt ally in a corridor, raises ground under an engaged archer, never under a foe | `tests/sapper.test.ts` |
 
 ---

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.59.0] - 2026-11-28
+
+### Changed
+- **Summoners aim their grand summons better.** Foes step out of a marked area when they can, so the AI now calls a grand summon only where foes can't get away (asleep, held, or hemmed in). Otherwise it uses a summon that lands now. In the mirror duels Summoners win 30% instead of 12%. Enemy Summoners, Tidecaller Maelis among them, are sharper too.
+
+### Developer
+- `stayChance` and `LEAVES_ANYWAY` in the AI. ADR 0064.
+- 2 new tests (393 total).
+
 ## [0.58.0] - 2026-11-28
 
 ### Changed
