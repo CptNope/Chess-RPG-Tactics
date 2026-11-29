@@ -107,6 +107,7 @@ timeline
     0.56.0 : 0061 Ground in Acts II and III
     0.57.0 : 0062 Mirror duels
     0.58.0 : 0063 Knights move 4
+    0.59.0 : 0064 Aiming grand summons
 ```
 
 | # | Decision | Release |
@@ -166,6 +167,7 @@ timeline
 | [0061](adr/0061-ground-in-act-ii-and-iii.md) | Chapters V–IX get ground of their own: a hold at Greywatch, springs in VI and VIII, saltglass and traps in VII, miasma in IX; tuned per chapter | 0.56.0 |
 | [0062](adr/0062-mirror-duels.md) | `npm run duels`: every job against every other, 3 v 3 on flat ground; first rankings at Lv 5 and 10; an Undermine bug it found; Knight and Dragoon flagged, no balance change yet | 0.57.0 |
 | [0063](adr/0063-knight-move-4.md) | Knights move 4 (duels 28% → 47%); the Bandit Chief down a level; AUTO weighs a hold zone and the foes alike; `duels --only` | 0.58.0 |
+| [0064](adr/0064-aiming-grand-summons.md) | A grand summon counts each foe by its chance of still being in the area (`stayChance`: 1 if it can't get out, else 0.15); Summoner duels 12% → 30% | 0.59.0 |
 | [0039](adr/0039-smarter-enemies.md) | A threat map lets the planner think a turn ahead (light on Normal, full on Hard and AUTO); enemies carry item pouches by role; leftovers are salvaged | 0.31.0 |
 | [0038](adr/0038-equipment-rules.md) | Each job has weapon types and armor weights it can use; starting gear complies, so balance holds; job changes swap gear; old saves fixed on load | 0.30.0 |
 | [0034](adr/0034-monsters.md) | Monsters are jobs flagged `monster`, with innate statuses and immunities instead of gear, their own art, and player job lists filtered | 0.26.0 |
