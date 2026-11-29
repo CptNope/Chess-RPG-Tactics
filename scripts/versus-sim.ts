@@ -13,7 +13,7 @@ import { BattleGrid } from '../src/core/Grid';
 import { Battle, Decide, runBattle } from '../src/core/Battle';
 import { seededRng } from '../src/core/Rng';
 import { planTurn } from '../src/core/EnemyAI';
-import { buildVersusUnits, VERSUS_RULES, VersusSetup, VersusVictory } from '../src/core/Versus';
+import { buildVersusUnits, DEFAULT_RULES, VERSUS_RULES, VersusSetup, VersusVictory } from '../src/core/Versus';
 import { MAPS } from '../src/data/maps';
 import { PRESET_TEAMS, VERSUS_MAP_IDS } from '../src/data/versus';
 
@@ -31,11 +31,11 @@ function play(teams: string[], sides: number[]): number {
   const mapId = VERSUS_MAP_IDS[mapTurn++ % VERSUS_MAP_IDS.length];
   const setup: VersusSetup = {
     seats: teams.map((teamId, i) => ({ name: `P${i + 1}`, control: 'ai', teamId, side: sides[i] })),
-    mapId, units: UNITS, level: LEVEL, victory: VICTORY
+    mapId, units: UNITS, level: LEVEL, victory: VICTORY, rules: { ...DEFAULT_RULES, bannedJobs: [] }
   };
   const map = MAPS[mapId]();
   const grid = new BattleGrid(map);
-  const { units, pouches } = buildVersusUnits(setup, map);
+  const { units, pouches } = buildVersusUnits(setup, map, dice);
   const battle = new Battle({ units, grid, seed: Math.floor(dice() * 4294967296), rules: VERSUS_RULES, versus: VICTORY, pouchOf: (u) => pouches[u.seat ?? 0] });
   const decide: Decide = (_b, u) => {
     const plan = planTurn(u, units, grid, { caution: 'full', pouch: pouches[u.seat ?? 0] });

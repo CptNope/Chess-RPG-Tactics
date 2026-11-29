@@ -27,9 +27,9 @@ import { ActionContext, TrapStep, walkInto, ActionHit, forecastFor, resolveActio
 import { newSeed, seededRng } from './core/Rng';
 import { battleOutcome, noteTurn } from './core/Battle';
 import { CAMPAIGN_RULES } from './core/Rules';
-import { buildVersusUnits, pickMap, retireLeaderless, SEAT_CSS, versusOutcome, VersusOutcome, VERSUS_RULES, VersusSetup } from './core/Versus';
+import { buildVersusUnits, pickMap, pickWeather, retireLeaderless, SEAT_CSS, versusOutcome, VersusOutcome, VERSUS_RULES, VersusSetup } from './core/Versus';
 import { allianceOf } from './core/Sides';
-import { VersusSetupScreen } from './ui/VersusSetup';
+import { decodeRuleSet, VersusSetupScreen } from './ui/VersusSetup';
 import { Unit, Ability, CombatForecast, FacingDirection, DialogueLine, CampaignChapter, TileData } from './core/types';
 import { CAMPAIGN_CHAPTERS } from './data/campaign';
 import { ITEMS, STARTING_ARMORY } from './data/items';
@@ -312,7 +312,7 @@ class TacticsGame {
     this.gameLoop();
     // Automated play-tests (?fast) and share links skip the title screen
     const params = new URLSearchParams(location.search);
-    const shared = /^#[sc]=/.test(location.hash); // a scenario or a chain (0.42.0)
+    const shared = /^#[scr]=/.test(location.hash); // a scenario or a chain (0.42.0), a versus rule set (0.63.0)
     if (params.has('fast') || params.has('notitle') || shared) {
       this.hideTitle();
       if (!shared) this.playChapterIntro();
@@ -1081,6 +1081,13 @@ class TacticsGame {
       const v = this.versusSetup;
       for (const s of v.seats) this.ui.addLogEntry(`[VERSUS] ${s.name} (${s.control === 'human' ? 'person' : 'AI'}), side ${'ABCD'[s.side]}.`, 'system');
       this.ui.addLogEntry(v.victory === 'leader' ? '[OBJECTIVE] KO the other side\'s leaders (♛). A team whose leader falls leaves the field.' : '[OBJECTIVE] Be the last side standing.', 'system');
+      const r = v.rules;
+      const notes = [
+        r.roundCap ? `called after round ${r.roundCap} (most HP left wins)` : '',
+        r.raise ? '' : 'no raising', r.summons ? '' : 'no grand summons', r.signatures ? '' : 'no signatures',
+        r.startCt === 'random' ? 'shuffled first turns' : ''
+      ].filter(Boolean);
+      if (notes.length) this.ui.addLogEntry(`[RULES] ${notes.join(', ')}.`, 'system');
     }
     const wx = this.grid.mapData.weather;
     if (wx) this.ui.addLogEntry(`[WEATHER] ${WEATHER[wx].name}: ${WEATHER[wx].blurb}`, 'system'); // (0.55.0)
@@ -2503,6 +2510,15 @@ class TacticsGame {
 
   /** Opens a scenario (#s=…) or a chain (#c=…, 0.42.0) shared as a link in the Workshop. */
   private openShareLink(): void {
+    if (location.hash.startsWith('#r=')) {
+      // A versus rule set (0.63.0): open the versus screen playing under it
+      const text = location.hash;
+      history.replaceState(null, '', location.pathname + location.search);
+      decodeRuleSet(text)
+        .then((rs) => { this.currentMode = 'menu'; this.versusUI.open(rs); })
+        .catch((e: Error) => { this.ui.showBanner(e.message.toUpperCase()); this.showTitle(); });
+      return;
+    }
     const c = /^#c=([\w-]+)$/.exec(location.hash);
     if (c) {
       history.replaceState(null, '', location.pathname + location.search);
@@ -2543,7 +2559,8 @@ class TacticsGame {
     this.rng = seededRng(newSeed());
     const mapId = pickMap(setup.mapId, this.rng);
     this.grid = new BattleGrid(MAPS[mapId]());
-    const { units, pouches } = buildVersusUnits(setup, this.grid.mapData);
+    applyWeather(this.grid.mapData, pickWeather(setup.rules.weather, this.rng)); // (0.63.0)
+    const { units, pouches } = buildVersusUnits(setup, this.grid.mapData, this.rng);
     this.units = units;
     this.versusPouches = pouches;
     // With one person at the device there is nothing to hand over: it's theirs from the start
@@ -2649,8 +2666,9 @@ class TacticsGame {
       this.scene.updateUnits(this.units);
       this.updateTimeline();
     }
-    const o = versusOutcome(this.units);
+    const o = versusOutcome(this.units, this.round, v.rules.roundCap);
     if (!o) return false;
+    if (v.rules.roundCap && this.round > v.rules.roundCap) this.ui.addLogEntry(`[VERSUS] Round ${v.rules.roundCap} is over: the match goes to the side with the most HP left.`, 'system');
     this.updateTimeline();
     this.battleOver = true;
     this.currentMode = 'menu';
@@ -2706,6 +2724,13 @@ class TacticsGame {
     const fresh = noteTurn(state, unit, this.units);
     this.round = state.round;
     if (fresh) {
+      // A versus round limit (0.63.0)
+      const cap = this.mode === 'versus' ? this.versusSetup?.rules.roundCap || 0 : 0;
+      if (cap) {
+        if (this.round > cap) return this.checkBattleStatus();
+        this.ui.addLogEntry(`[VERSUS] Round ${this.round} of ${cap}.`, 'system');
+        if (this.round === cap) this.ui.showBanner('FINAL ROUND!');
+      }
       // The spells' marks on the ground count down (0.50.0)
       this.showGround(tickGround(this.grid.mapData.tiles), 'fade');
       this.showWorks(tickWorks(this.grid.mapData.tiles)); // barricades count down (0.54.0)

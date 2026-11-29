@@ -2516,6 +2516,20 @@ body.workshop-open #weather-badge { display: none; }
 .vs-summary tr.vs-won td:first-child { color: var(--gold); }
 @media (max-width: 480px) { .vs-settings { grid-template-columns: 1fr 1fr; } }
 
+/* Rule sets and More rules (0.63.0) */
+.vs-ruleset { gap: 6px; }
+.vs-share, .vs-panel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.vs-panel .ws-input { flex: 1 1 220px; min-width: 0; }
+.vs-code { font-family: monospace; font-size: calc(13px * var(--ts)); }
+.vs-note { margin: 0; min-height: 0; font-family: var(--font-retro); font-size: calc(16px * var(--ts)); color: var(--gold); }
+.vs-note:empty { display: none; }
+.vs-more-wrap { display: flex; flex-direction: column; gap: 10px; }
+.vs-more-wrap.open { padding: 10px; border: 1px dashed var(--panel-border); border-radius: 3px; }
+.vs-more { align-self: flex-start; }
+.vs-hint { font-family: var(--font-retro); font-size: calc(15px * var(--ts)); color: var(--text-muted); }
+.vs-bans { display: flex; flex-wrap: wrap; gap: 4px; }
+.vs-ban.banned { background: #2a0f14; border-color: #b91c1c; color: #fca5a5; text-decoration: line-through; }
+
 /* Seat colours on the HP bars, the turn order and the unit card */
 .unit-overhead-hp.seat-0 { border-color: var(--seat-0); box-shadow: 0 0 4px var(--seat-0); }
 .unit-overhead-hp.seat-1 { border-color: var(--seat-1); box-shadow: 0 0 4px var(--seat-1); }

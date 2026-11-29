@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.63.0] - 2026-11-29
+
+### Added
+- **Versus rules.** Under **More rules** on the versus screen:
+  - supplies each (0–10);
+  - raising the fallen, grand summons and signatures, each on or off;
+  - weather (clear, rain, snow, fog or random);
+  - a round limit, after which the side with the most HP left wins;
+  - shuffled first turns;
+  - how many of one job a team may field, and banned jobs.
+- **Save and share rule sets.** Save a rule set by name to find it next time, or press **Share code** and send the code to a friend. **Use a code** (or opening a shared link) plays under it.
+- A new preset rule set, **Blitz**: no raising, shuffled first turns, called after 15 rounds.
+
+### Developer
+- `MatchRules`, `RuleSet` and their checks in `core/Versus.ts`.
+- `BattleSetup.roundCap`.
+- `#r=` links.
+- ADR 0068.
+- 12 new tests (426 total).
+
 ## [0.62.0] - 2026-11-29
 
 ### Added
