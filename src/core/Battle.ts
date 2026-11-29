@@ -24,6 +24,7 @@ import { allianceOf, isFoe } from './Sides';
 import { seededRng } from './Rng';
 import { BattleRules } from './Rules';
 import { CombatEngine } from './CombatEngine';
+import { retireLeaderless, versusOutcome, VersusVictory } from './Versus';
 import { JobSystem } from './JobSystem';
 
 // ---------------------------------------------------------------------------
@@ -33,7 +34,7 @@ import { JobSystem } from './JobSystem';
 export interface BattleOutcome {
   /** The side that won, or null if nobody is left. */
   winner: string | null;
-  reason: 'rout' | 'boss' | 'survive' | 'hold' | 'wiped';
+  reason: 'rout' | 'boss' | 'survive' | 'hold' | 'wiped' | 'leader';
 }
 
 /**
@@ -132,6 +133,8 @@ export type BattleEvent =
   /** A foe's trap stopped a walk (0.49.0): who set it, what it did, and the Ranger's Ambush shot. */
   | { t: 'trap'; unit: string; owner: string; kind: string; x: number; z: number; damage?: number; status?: string; ambush?: number; down?: boolean }
   | { t: 'face'; unit: string; facing: FacingDirection }
+  /** A versus seat is out: its leader fell under the Leader victory (0.62.0). */
+  | { t: 'retire'; seat: number }
   | { t: 'end'; outcome: BattleOutcome };
 
 export interface BattleSetup {
@@ -142,6 +145,8 @@ export interface BattleSetup {
   objective?: BattleObjective;
   /** The side the objective is played for. */
   hero?: string;
+  /** A versus match (0.62.0): no hero side; the last side standing wins, or the last with its leader. */
+  versus?: VersusVictory;
   /** Where a caster's supplies come from. */
   pouchOf?: (caster: Unit) => Record<string, number> | undefined;
 }
@@ -169,6 +174,7 @@ export class Battle {
   /** The tiles a "hold" objective asks for (0.48.0). */
   readonly zone: Set<string>;
   private readonly hero: string;
+  private readonly versus?: VersusVictory;
   private over: BattleOutcome | null = null;
 
   constructor(setup: BattleSetup) {
@@ -178,6 +184,7 @@ export class Battle {
     this.zone = zoneKeys(this.grid.mapData.tiles);
     this.objective = setup.objective;
     this.hero = setup.hero || 'player';
+    this.versus = setup.versus;
     this.ctx = {
       units: this.units, grid: this.grid, rng: seededRng(setup.seed), rules: setup.rules,
       pouchOf: setup.pouchOf || ((c) => c.pouch)
@@ -197,12 +204,20 @@ export class Battle {
     if (this.over) return this.over;
     // A thrall felled by anything crumbles back to its own side (0.52.0)
     for (const u of settleFallenThralls(this.units)) this.events.push({ t: 'crumble', unit: u.id });
-    const o = battleOutcome(this.units, this.objective, this.rounds.round, this.hero, this.rounds.held);
+    const o = this.versus ? this.versusEnd() : battleOutcome(this.units, this.objective, this.rounds.round, this.hero, this.rounds.held);
     if (o) {
       this.over = o;
       this.events.push({ t: 'end', outcome: o });
     }
     return o;
+  }
+
+  /** A versus match's end (0.62.0): seats whose leader fell leave, then the last side standing wins. */
+  private versusEnd(): BattleOutcome | null {
+    const out = retireLeaderless(this.units, this.versus!);
+    for (const seat of out) this.events.push({ t: 'retire', seat });
+    const v = versusOutcome(this.units);
+    return v ? { winner: v.winner, reason: this.versus === 'leader' ? 'leader' : 'rout' } : null;
   }
 
   private act(kind: 'call' | 'encore' | 'act', unit: Unit, ability: Ability, x: number, z: number, opts = {}): ActionEnd {

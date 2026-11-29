@@ -54,7 +54,7 @@ export function nextShopCap(progress: ShopProgress): number | null {
 }
 
 /** What kind of battle is being fought. */
-export type BattleMode = 'campaign' | 'trials' | 'custom' | 'skirmish' | 'story';
+export type BattleMode = 'campaign' | 'trials' | 'custom' | 'skirmish' | 'story' | 'versus';
 
 /** Gil for defeating one enemy: 20 + 10 per level, tripled for a boss. */
 export function bountyFor(enemy: Unit): number {

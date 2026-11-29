@@ -110,6 +110,7 @@ timeline
     0.59.0 : 0064 Aiming grand summons
     0.60.0 : 0065 The Aeromancer and knockback
     0.61.0 : 0066 Shoves
+    0.62.0 : 0067 Hot-seat versus
 ```
 
 | # | Decision | Release |
@@ -172,6 +173,7 @@ timeline
 | [0064](adr/0064-aiming-grand-summons.md) | A grand summon counts each foe by its chance of still being in the area (`stayChance`: 1 if it can't get out, else 0.15); Summoner duels 12% → 30% | 0.59.0 |
 | [0065](adr/0065-aeromancer-and-knockback.md) | The Aeromancer; knockback (walls, units, falls, traps; bosses hold); `push` with a dry run; `windWorth` | 0.60.0 |
 | [0066](adr/0066-shoves.md) | Shield Bash (power 1.3 → 1.0), Wing Gust and Tail Lash knock back a tile; Chapter V retuned | 0.61.0 |
+| [0067](adr/0067-hot-seat-versus.md) | Hot-seat versus for 2–4 players: preset teams, zones per map, Leader victory; the engine-driven loop moves to online duels | 0.62.0 |
 | [0039](adr/0039-smarter-enemies.md) | A threat map lets the planner think a turn ahead (light on Normal, full on Hard and AUTO); enemies carry item pouches by role; leftovers are salvaged | 0.31.0 |
 | [0038](adr/0038-equipment-rules.md) | Each job has weapon types and armor weights it can use; starting gear complies, so balance holds; job changes swap gear; old saves fixed on load | 0.30.0 |
 | [0034](adr/0034-monsters.md) | Monsters are jobs flagged `monster`, with innate statuses and immunities instead of gear, their own art, and player job lists filtered | 0.26.0 |

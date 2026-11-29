@@ -112,7 +112,7 @@ export function victimsFor(units: readonly Unit[], caster: Unit, ability: Abilit
   const living = units.find((v) => !v.isDead && v.x === tx && v.z === tz);
   if (ability.revive) {
     // A fallen ally lying on the tile, unless someone is standing over them
-    const fallen = units.find((v) => v.isDead && isAlly(v, caster) && v.x === tx && v.z === tz);
+    const fallen = units.find((v) => v.isDead && !v.fled && isAlly(v, caster) && v.x === tx && v.z === tz);
     return fallen && !living ? [fallen] : [];
   }
   return living ? [living] : [];

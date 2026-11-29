@@ -294,6 +294,12 @@ export interface Unit {
   tamed?: boolean;
   /** Consumables an enemy carries into battle (0.31.0): id -> count. See core/EnemyPouch.ts. */
   pouch?: Record<string, number>;
+  /** Whose unit this is in a versus match (0.62.0): seat 0-3, for its colour and its turn. */
+  seat?: number;
+  /** A versus team's leader (0.62.0): under the Leader victory, its fall puts its seat out. */
+  leader?: boolean;
+  /** Left the field (0.62.0): its leader fell. It can't be raised, and its body is gone. */
+  fled?: boolean;
 }
 
 export interface CombatForecast {

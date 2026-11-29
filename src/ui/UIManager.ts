@@ -620,12 +620,15 @@ export class UIManager {
     this.combatLogEntriesEl.scrollTop = this.combatLogEntriesEl.scrollHeight;
   }
 
+  /** Versus players' names by seat (0.62.0); empty outside a match. */
+  public seatNames: string[] = [];
+
   public updateTurnTimeline(timeline: Unit[], activeUnit: Unit | null): void {
     this.timelineQueueEl.innerHTML = '';
     timeline.forEach((u, index) => {
       const el = document.createElement('div');
-      el.className = `timeline-unit ${u.team} ${index === 0 && activeUnit?.id === u.id ? 'active' : ''} ${u.isBoss ? 'boss' : ''}`;
-      el.title = `${u.name}${u.isBoss ? ' (BOSS)' : ''}`;
+      el.className = `timeline-unit ${u.seat !== undefined ? `seat-${u.seat}` : u.team} ${index === 0 && activeUnit?.id === u.id ? 'active' : ''} ${u.isBoss ? 'boss' : ''}`;
+      el.title = `${u.name}${u.isBoss ? ' (BOSS)' : ''}${u.seat !== undefined && this.seatNames[u.seat] ? ` (${this.seatNames[u.seat]})` : ''}`;
       el.innerHTML = `
         <span class="unit-tag">${u.name.substring(0, 3).toUpperCase()}</span>
         <span class="ct-mini">${Math.min(100, u.ct)}</span>
@@ -641,7 +644,13 @@ export class UIManager {
     this.drawPortrait(unit);
 
     this.unitStatusesEl.innerHTML = '';
-    if (unit.team === 'player') {
+    if (unit.seat !== undefined) {
+      // Whose unit it is in a versus match, and its leader's crown (0.62.0)
+      const seat = document.createElement('span');
+      seat.className = `status-badge status-seat seat-${unit.seat}`;
+      seat.textContent = `${unit.leader ? '♛ ' : ''}${(this.seatNames[unit.seat] || `Player ${unit.seat + 1}`).toUpperCase()}`;
+      this.unitStatusesEl.appendChild(seat);
+    } else if (unit.team === 'player') {
       const exp = document.createElement('span');
       exp.className = 'status-badge status-exp';
       exp.textContent = `EXP ${unit.exp}/${JobSystem.EXP_PER_LEVEL}`;
