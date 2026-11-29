@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.61.0] - 2026-11-29
+
+### Changed
+- **Shoves.** Three moves that always described one now do it:
+  - A Knight's **Shield Bash** knocks its target back a tile; it hits a little softer for it.
+  - A Wyvern's **Wing Gust** throws foes outward.
+  - A Basilisk's **Tail Lash** sends one back.
+- Into a wall, another unit or off a ledge, it hurts more; bosses hold their ground. Enemy Knights, Wyverns and Basilisks shove you, too.
+
+### Developer
+- ADR 0066.
+- 2 new tests (401 total).
+
 ## [0.60.0] - 2026-11-29
 
 ### Added

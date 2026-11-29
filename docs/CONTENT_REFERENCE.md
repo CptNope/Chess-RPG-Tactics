@@ -187,7 +187,7 @@ pie showData title Abilities by slot type
 | Ability | Slot | JP | Cost | Range | Height | Area | Power | Element | Effect | Description |
 | :--- | :--- | ---: | ---: | :---: | :---: | :---: | :---: | :--- | :--- | :--- |
 | **Rend Armor** `kn_rend_armor` | Action | 150 | 5 | 1 | 1.5 | — | 1.1 | physical | inflicts **breach** | Shatters foe armor plating: Breach (+25% physical damage taken) for 3 turns. |
-| **Shield Bash** `kn_shield_bash` | Action | 180 | 8 | 1 | 1.5 | — | 1.3 | physical | — | Slams shield into target, knocking them back and dealing physical shock. |
+| **Shield Bash** `kn_shield_bash` | Action | 180 | 8 | 1 | 1.5 | — | 1 | physical | — | Slams shield into target, knocking them back a tile and dealing physical shock. Into a wall or another unit, it hurts more. |
 | **Weapon Guard** `kn_parry` | Reaction | 200 | — | — | — | — | — | — | — | Chance to deflect incoming front-facing physical attacks with blade. |
 | **Armor Mastery** `kn_heavy_armor` | Support | 250 | — | — | — | — | — | — | — | Trained to fight in plate: HP from armor, helms and shields +50%. |
 | **Bulwark** `kn_bulwark` | Action | 160 | 6 | 0 | 0 | — | — | physical | inflicts **protect**, self only | Brace behind your shield: Protect on yourself (-30% physical damage taken). |
@@ -545,7 +545,7 @@ pie showData title Abilities by slot type
 | :--- | :--- | ---: | ---: | :---: | :---: | :---: | :---: | :--- | :--- | :--- |
 | **Tail Sting** `mon_tail_sting` | Action | 0 | 0 | 1 | 2 | — | 0.9 | physical | inflicts **poison** | A venomous sting: damage and Poison. |
 | **Swoop** `mon_swoop` | Action | 0 | 0 | 3 | 8 | — | 1.1 | physical | — | Dives on a foe up to 3 tiles away, from any height. |
-| **Wing Gust** `mon_wing_gust` | Action | 0 | 6 | 2 | 2 | 1 | 0.7 | physical | — | A blast of wind over a small area, up to 2 tiles away. |
+| **Wing Gust** `mon_wing_gust` | Action | 0 | 6 | 2 | 2 | 1 | 0.7 | physical | — | A blast of wind over a small area, up to 2 tiles away, throwing foes a tile outward. |
 
 ### Bog Ooze
 
@@ -583,7 +583,7 @@ pie showData title Abilities by slot type
 
 | Ability | Slot | JP | Cost | Range | Height | Area | Power | Element | Effect | Description |
 | :--- | :--- | ---: | ---: | :---: | :---: | :---: | :---: | :--- | :--- | :--- |
-| **Tail Lash** `mon_tail_lash` | Action | 0 | 0 | 1 | 2 | — | 1.3 | physical | — | A heavy sweep of the tail. |
+| **Tail Lash** `mon_tail_lash` | Action | 0 | 0 | 1 | 2 | — | 1.3 | physical | — | A heavy sweep of the tail that sends a foe back a tile. |
 | **Stone Gaze** `mon_stone_gaze` | Action | 0 | 8 | 4 | 3 | — | — | dark | inflicts **immobilize** | Its stare roots a foe up to 4 tiles away: Immobilize. |
 | **Dread Stare** `mon_dread_stare` | Action | 0 | 10 | 3 | 3 | — | 0.8 | dark | inflicts **slow** | A long, heavy look at a foe up to 3 tiles away: damage and Slow. |
 

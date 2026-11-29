@@ -46,7 +46,7 @@ export const MONSTERS: Record<string, Job> = {
     abilities: [
       act({ id: 'mon_tail_sting', name: 'Tail Sting', description: 'A venomous sting: damage and Poison.', range: 1, power: 0.9, element: 'physical', appliesStatus: 'poison' }),
       act({ id: 'mon_swoop', name: 'Swoop', description: 'Dives on a foe up to 3 tiles away, from any height.', range: 3, heightTolerance: 8, power: 1.1, element: 'physical' }),
-      act({ id: 'mon_wing_gust', name: 'Wing Gust', description: 'A blast of wind over a small area, up to 2 tiles away.', range: 2, aoe: 1, power: 0.7, element: 'physical', mpCost: 6 })
+      act({ id: 'mon_wing_gust', name: 'Wing Gust', description: 'A blast of wind over a small area, up to 2 tiles away, throwing foes a tile outward.', range: 2, aoe: 1, power: 0.7, element: 'physical', mpCost: 6, knockback: 1 })
     ]
   }),
   ooze: monster({
@@ -106,7 +106,7 @@ export const MONSTERS: Record<string, Job> = {
     statMultipliers: { hp: 1.45, mp: 0.6, attack: 1.45, magic: 0.6, speed: 1.0 },
     innate: { immune: ['immobilize', 'blind'], stats: { attack: 8, hp: 45 } },
     abilities: [
-      act({ id: 'mon_tail_lash', name: 'Tail Lash', description: 'A heavy sweep of the tail.', range: 1, power: 1.3, element: 'physical' }),
+      act({ id: 'mon_tail_lash', name: 'Tail Lash', description: 'A heavy sweep of the tail that sends a foe back a tile.', range: 1, power: 1.3, element: 'physical', knockback: 1 }),
       act({ id: 'mon_stone_gaze', name: 'Stone Gaze', description: 'Its stare roots a foe up to 4 tiles away: Immobilize.', range: 4, heightTolerance: 3, power: 0, element: 'dark', appliesStatus: 'immobilize', accuracy: -10, mpCost: 8 }),
       act({ id: 'mon_dread_stare', name: 'Dread Stare', description: 'A long, heavy look at a foe up to 3 tiles away: damage and Slow.', range: 3, heightTolerance: 3, power: 0.8, element: 'dark', appliesStatus: 'slow', mpCost: 10 })
     ]

@@ -160,14 +160,15 @@ export const JOBS: Record<string, Job> = {
         name: 'Shield Bash',
         jobId: 'knight',
         type: 'action',
-        description: 'Slams shield into target, knocking them back and dealing physical shock.',
+        description: 'Slams shield into target, knocking them back a tile and dealing physical shock. Into a wall or another unit, it hurts more.',
         jpCost: 180,
         mpCost: 8,
         range: 1,
         heightTolerance: 1.5,
         aoe: 0,
-        power: 1.3,
-        element: 'physical'
+        power: 1.0,
+        element: 'physical',
+        knockback: 1 // it always said it knocked them back; since 0.61.0 it does
       },
       {
         id: 'kn_parry',
