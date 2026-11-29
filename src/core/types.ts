@@ -129,6 +129,12 @@ export interface Ability {
   earthwork?: 'barricade' | 'raise' | 'lower';
   /** Brings down any barricade in its area (0.54.0). */
   demolish?: boolean;
+  /**
+   * The wind moves whoever it strikes this many tiles (0.60.0): away from the caster (or from the
+   * middle of an area), or toward the caster when negative. With no power it's a pure pull or push
+   * that can't miss.
+   */
+  knockback?: number;
   /** Thief: takes one piece of the target's gear instead of dealing damage. */
   steal?: boolean;
   /** Set on the action for using a consumable: the id of the item it spends (see data/consumables.ts). */
@@ -179,7 +185,7 @@ export interface Job {
   name: string;
   description: string;
   role: 'Vanguard' | 'Marksman' | 'Mage' | 'Healer' | 'Skirmisher' | 'Lancer' | 'Chronomancer' | 'Terramancer'
-    | 'Brawler' | 'Bruiser' | 'Warden' | 'Trapper' | 'Necromancer' | 'Sapper' | 'Rogue' | 'Summoner' | 'Hexer' | 'Templar' | 'Battlemage' | 'Alchemist' | 'Troubadour' | 'Performer'
+    | 'Brawler' | 'Bruiser' | 'Warden' | 'Trapper' | 'Necromancer' | 'Sapper' | 'Aeromancer' | 'Rogue' | 'Summoner' | 'Hexer' | 'Templar' | 'Battlemage' | 'Alchemist' | 'Troubadour' | 'Performer'
     // Monsters (0.26.0)
     | 'Beast' | 'Ooze' | 'Spirit' | 'Brute' | 'Tamer' | 'Undead' | 'Plant';
   spriteClass: string;

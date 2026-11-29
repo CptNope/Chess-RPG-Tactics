@@ -109,7 +109,7 @@ export const SKIRMISHES: Record<string, SkirmishDef> = {
     size: 4, // 5 in 0.48; fire now burns the ground (0.50) and the pool grew (0.51)
     deployRows: 9, // they hold the spring when you arrive
     foe: 'Ashen Zealots',
-    jobs: [['shaman', 'Ember Shaman'], ['black_mage', 'Pyromancer'], ['monk', 'Cinder Monk'], ['knight', 'Ash Guard'], ['archer', 'Smoke Archer'], ['geomancer', 'Lava Warden'], ['salamander', 'Emberback']], // the salamander since 0.51.0
+    jobs: [['shaman', 'Ember Shaman'], ['black_mage', 'Pyromancer'], ['monk', 'Cinder Monk'], ['knight', 'Ash Guard'], ['archer', 'Smoke Archer'], ['geomancer', 'Lava Warden'], ['salamander', 'Emberback'], ['aeromancer', 'Ash Wind Caller']], // the salamander since 0.51.0, the aeromancer since 0.60.0
     opensAfter: ['chapter_4'],
     objective: { type: 'hold', rounds: 3 },
     intro: 'Zealots have taken the hot spring in the caldera and say the mountain speaks through it. Take the basin and hold it, three rounds with nobody of theirs in it. Stay off the embers.',

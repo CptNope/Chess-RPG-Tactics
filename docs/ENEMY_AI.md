@@ -123,6 +123,10 @@ Enemies don't use `holdBack`: their caution stays as the difficulty sets it, and
 
 The AI reads the weather through the forecast, which takes it from the grid: in the rain its fire scores lower and its lightning higher, in fog its shots from afar count their lower odds, and in snow its reach (`getReachableTiles`) is a step shorter. Nothing else in the planner knows about weather.
 
+### The wind (0.60)
+
+`windWorth` previews a push or pull (`push(..., dry)`) and scores what it would do. For a foe: wall, unit and fall damage (×80 per max HP, +40 when it would finish it), a trap (+20), burning or poisoned ground where it lands (+8, −8 for a spring), off a hold zone (+10), less when it slams into the caster's own side. For an ally, Draft only: the danger it leaves behind, from the ally's own threat map (+25 when it was about to fall and won't now), and only below 60% HP facing at least half of it. A gust counts 0.8 of that, since it has to land first. Asking more danger of a rescue (3/4 of its HP, or a lethal blow) took II-B from 57% to 17% in the sim (ADR 0065).
+
 ### Earthworks (0.54)
 
 `scoreWorks` values a Sapper's barricade by the extra walking steps it costs each foe that could reach the ally beside it next turn (4 when it seals the ally off; ×1.5 for a hurt or spell-casting ally; at most 24). Raised ground is worth 10 under an ally who shoots or casts from 3 or more with a foe in reach, and nothing elsewhere: at first it scored under any ally, and the Sapper spent most turns raising ground that its allies walked off (ADR 0059). Undermine and Blasting Charge are scored as attacks.
@@ -158,6 +162,7 @@ With a Hold objective (`zone`, 0.48) a unit's walk heads for the zone first and 
 | AUTO (`holdBack`) won't walk a healthy unit into a deadly spot with nothing to hit; without it, it walks on | `tests/hold-back.test.ts` |
 | With `guardZone`, a unit walks as if there were no zone; without it, it heads for the zone | `tests/story-ground.test.ts` |
 | Toward a hold zone, the squad leans that way but doesn't race straight at it | `tests/mirror-duels.test.ts` |
+| The wind's worth: a foe thrown onto embers counts, an ally about to fall is worth pulling clear | `tests/aeromancer.test.ts` |
 | A Summoner strikes now when foes can step out of a grand summon, and calls one on sleeping foes | `tests/summoner-aim.test.ts` |
 | A Sapper walls off a foe from a hurt ally in a corridor, raises ground under an engaged archer, never under a foe | `tests/sapper.test.ts` |
 

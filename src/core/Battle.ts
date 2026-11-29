@@ -282,6 +282,12 @@ export class Battle {
         u.x = sx; u.z = sz;
         if (!ok && (ability.corpseBurst || !ability.aoe)) return ability.thrall ? 'No body to raise there.' : 'No body there.';
       }
+      // A pure pull or push (0.60.0) needs someone it can move: not the caster, not a boss
+      if (ability.knockback && ability.power <= 0) {
+        const t = this.units.find((o) => !o.isDead && o !== u && o.x === target.x && o.z === target.z);
+        if (!t) return 'Nobody there to move.';
+        if (t.isBoss) return 'A boss holds its ground.';
+      }
       // A Sapper's single tile (0.54.0): a barricade needs free ground (not where the Sapper will
       // stand), earth needs walkable ground within the height limits. Undermine's blow lands even
       // where the ground can't sink any further (0.57.0: the mirror duels found it refused)

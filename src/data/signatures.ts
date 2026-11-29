@@ -382,6 +382,23 @@ export const SIGNATURES: Record<string, Ability> = {
     trap: 'spikes',
     signature: true
   },
+  aeromancer: {
+    id: 'sig_tempest',
+    name: 'Tempest',
+    jobId: 'aeromancer',
+    type: 'action',
+    description: 'A storm up to 3 away: damage (MAG) to every foe within 2 of it, each thrown 2 tiles outward.',
+    jpCost: 0,
+    mpCost: 0,
+    range: 3,
+    heightTolerance: 3.0,
+    aoe: 2,
+    power: 1.0,
+    element: 'physical',
+    scalesWith: 'magic',
+    knockback: 2,
+    signature: true
+  },
   sapper: {
     id: 'sig_siege_works',
     name: 'Siege Works',

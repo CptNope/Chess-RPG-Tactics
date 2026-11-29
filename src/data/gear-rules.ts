@@ -46,7 +46,8 @@ export const JOB_GEAR: Record<string, JobGear> = {
   shaman: { weapons: ['staff'], robe: true },
   ranger: { weapons: ['bow', 'dagger'] },
   necromancer: { weapons: ['staff'], robe: true },
-  sapper: { weapons: ['sword', 'dagger'], heavy: true }
+  sapper: { weapons: ['sword', 'dagger'], heavy: true },
+  aeromancer: { weapons: ['staff'], robe: true }
 };
 
 /** What kind of gear an item is, as the rules see it. */

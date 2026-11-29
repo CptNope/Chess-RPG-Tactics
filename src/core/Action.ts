@@ -18,6 +18,7 @@ import { plantTotem, pulsesOn, Totem, TotemPulse } from './Totems';
 import { setTrapsAt, springTrap, Trap, trapAt, trapOnPath, TrapSprung } from './Traps';
 import { changeGround, GroundChange } from './Hazards';
 import { doWorks, WorkChange } from './Earthworks';
+import { canBePushed, directionAway, push, PushContext, PushResult, pushTiles } from './Knockback';
 import { bodies, canRaise, raiseThrall, spendBody } from './Necromancy';
 import { isAlly } from './Sides';
 import { BattleRules, earnsProgress } from './Rules';
@@ -61,6 +62,8 @@ export interface ActionStart {
   /** Fallen foes a Necromancer raised as thralls; the body a Corpse Burst spent (0.52.0). */
   raised?: Unit[];
   burst?: Unit;
+  /** A pure pull or push (Draft, 0.60.0): who moved, where, and what it ran into. */
+  pulled?: PushResult;
 }
 
 export interface ActionHit {
@@ -72,6 +75,8 @@ export interface ActionHit {
   result: AttackResult;
   /** The target is down after this hit. */
   killed: boolean;
+  /** The wind moved the target after the blow (0.60.0). */
+  pushed?: PushResult;
 }
 
 export type ActionStep = ActionStart | ActionHit;
@@ -101,6 +106,7 @@ export function victimsFor(units: readonly Unit[], caster: Unit, ability: Abilit
   if (ability.trap) return []; // so does a trap (0.49.0)
   if (ability.thrall) return []; // a raise works on a body, not on anyone standing (0.52.0)
   if (ability.earthwork && ability.power <= 0) return []; // a barricade or raised earth hurts nobody (0.54.0)
+  if (ability.knockback && ability.power <= 0) return []; // a pure pull moves, it doesn't strike (0.60.0)
   if (isCentered(ability)) return unitsInBlast(caster, ability, caster.x, caster.z, units as Unit[]);
   if (ability.aoe > 0) return summonVictims(caster, ability, tx, tz, units as Unit[]).map((v) => v.unit);
   const living = units.find((v) => !v.isDead && v.x === tx && v.z === tz);
@@ -194,15 +200,43 @@ export function* resolveAction(ctx: ActionContext, caster: Unit, ability: Abilit
   }
   if (ability.corpseBurst) burst = spendBody(ctx.units, tx, tz);
 
-  yield { kind: 'start', victims, calling, summoning, faced, performanceEnded, hpPaid, totem, pulses, trapsSet, raised, burst };
+  // The wind (0.60.0): a pure pull or push moves whoever stands on the tile, and can't miss
+  const pctx: PushContext = {
+    getTile: (x, z) => ctx.grid.getTile(x, z),
+    units: ctx.units,
+    attackPowerOf: (u) => JobSystem.getAttackPower(u),
+    applyStatus: (u, s) => CombatEngine.applyStatus(u, s)
+  };
+  const windOn = (target: Unit, a: Ability): PushResult | null => {
+    if (!a.knockback || !canBePushed(target)) return null;
+    const dir = a.knockback < 0
+      ? directionAway(target.x, target.z, caster.x, caster.z)
+      : (a.aoe > 0 && (target.x !== tx || target.z !== tz) ? directionAway(tx, tz, target.x, target.z) : directionAway(caster.x, caster.z, target.x, target.z));
+    if (!dir) return null;
+    const r = push(pctx, target, dir, pushTiles(caster, a.knockback), a.knockback < 0);
+    if (r) JobSystem.recalculateDerivedStats(target);
+    return r;
+  };
+  let pulled: PushResult | undefined;
+  if (ability.knockback && ability.power <= 0 && !calling) {
+    const t = ctx.units.find((u) => !u.isDead && u.x === tx && u.z === tz && u !== caster);
+    pulled = (t && windOn(t, ability)) || undefined;
+    if (pulled?.unit.isDead) kills++;
+    if (pulled?.hit?.unit?.isDead) kills++;
+  }
+
+  yield { kind: 'start', victims, calling, summoning, faced, performanceEnded, hpPaid, totem, pulses, trapsSet, raised, burst, ...(pulled ? { pulled } : {}) };
 
   for (const target of calling ? [] : victims) {
     const a = asFor(target);
     if (target.isDead && !a.revive) continue;
     const forecast = forecastFor(ctx.grid, caster, target, a, { x: tx, z: tz });
     const result = CombatEngine.executeAttack(forecast, ctx.rng);
+    // A gust that lands throws the target (0.60.0)
+    const pushed = result.hit && !target.isDead ? windOn(target, a) : null;
+    if (pushed?.hit?.unit?.isDead) kills++;
     if (target.isDead) kills++;
-    yield { kind: 'hit', target, ability: a, forecast, result, killed: target.isDead };
+    yield { kind: 'hit', target, ability: a, forecast, result, killed: target.isDead, ...(pushed ? { pushed } : {}) };
     if (caster.isDead) break; // felled by a counter
   }
 

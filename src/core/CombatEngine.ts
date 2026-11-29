@@ -783,6 +783,13 @@ export class CombatEngine {
           description: `${target.name}'s blade drinks in the spell: +${mp} MP.`
         };
       }
+      case 'ae_wind_ward': {
+        // The wind lifts an Aeromancer struck from afar (0.60.0): Haste
+        const far = Math.abs(forecast.attacker.x - target.x) + Math.abs(forecast.attacker.z - target.z) >= 3;
+        if (target.isDead || !far || target.statuses.some((s) => s.type === 'haste')) return undefined;
+        this.applyStatus(target, 'haste');
+        return { name: 'Wind Ward', type: 'earthen_ward', target, status: 'haste', description: `The wind lifts ${target.name}: Haste!` };
+      }
       case 'sp_dig_in': {
         // A Sapper digs in against a physical blow (0.54.0): Protect, on any ground
         if (target.isDead || forecast.ability.scalesWith === 'magic' || forecast.ability.element !== 'physical') return undefined;

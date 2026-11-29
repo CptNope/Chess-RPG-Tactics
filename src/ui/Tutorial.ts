@@ -7,7 +7,7 @@
  * playthrough isn't taught again. "Show tips again" in Controls resets it.
  */
 export type TipId =
-  | 'firstTurn' | 'moveMode' | 'moved' | 'actMenu' | 'targeting' | 'forecast' | 'facing' | 'item' | 'fallen' | 'worldMap' | 'enemyCall' | 'tamed' | 'ground' | 'trap' | 'hold';
+  | 'firstTurn' | 'moveMode' | 'moved' | 'actMenu' | 'targeting' | 'forecast' | 'facing' | 'item' | 'fallen' | 'worldMap' | 'enemyCall' | 'tamed' | 'ground' | 'trap' | 'hold' | 'wind';
 
 export const TIPS: Record<TipId, { title: string; text: string }> = {
   firstTurn: {
@@ -61,6 +61,10 @@ export const TIPS: Record<TipId, { title: string; text: string }> = {
   trap: {
     title: 'A HIDDEN TRAP',
     text: 'A Ranger hid it, or the defenders dug it in before the battle. You can\'t see the other side\'s traps until someone walks into one: the walk stops there. Where foes had time to prepare, or the log says one hid something, send a sturdy unit first.'
+  },
+  wind: {
+    title: 'THROWN BY THE WIND',
+    text: "An Aeromancer's wind moves whoever it strikes. Thrown into a wall or another unit, both get hurt; off a high ledge, it hurts more; and wherever it lands, that ground (embers, a trap) does its work. Bosses hold their ground."
   },
   hold: {
     title: 'HOLD THE GROUND',

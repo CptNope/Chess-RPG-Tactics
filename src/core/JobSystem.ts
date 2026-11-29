@@ -30,7 +30,8 @@ export const VETERAN_PASSIVES: Record<string, { reaction?: string; support?: str
   shaman: { reaction: 'sh_spirit_ward', support: 'sh_deep_roots' },
   ranger: { reaction: 'rg_ambush', support: 'rg_trapsmith' },
   necromancer: { reaction: 'nc_soul_siphon', support: 'nc_dark_pact' },
-  sapper: { reaction: 'sp_dig_in', support: 'sp_fieldworks' }
+  sapper: { reaction: 'sp_dig_in', support: 'sp_fieldworks' },
+  aeromancer: { reaction: 'ae_wind_ward', support: 'ae_gale_force' }
 };
 
 /** Lifetime JP needed for each job level (index 0 = level 1). The last level is "Master". */
@@ -69,7 +70,8 @@ export const JOB_MASTERY: Record<string, { stat: MasteryStat; veteran: number; m
   shaman: { stat: 'mp', veteran: 8, master: 20 },
   ranger: { stat: 'attack', veteran: 1, master: 2 },
   necromancer: { stat: 'magic', veteran: 1, master: 3 },
-  sapper: { stat: 'hp', veteran: 10, master: 25 }
+  sapper: { stat: 'hp', veteran: 10, master: 25 },
+  aeromancer: { stat: 'speed', veteran: 1, master: 2 }
 };
 const MASTERY_NAMES: Record<MasteryStat, string> = { hp: 'HP', mp: 'MP', attack: 'ATK', magic: 'MAG', speed: 'Speed', evasion: 'Evasion', jump: 'Jump' };
 /** "+10 HP", "+1 ATK"… */
@@ -182,6 +184,10 @@ export class JobSystem {
       initialGear.weapon = ITEMS.iron_sword;
       initialGear.head = ITEMS.leather_cap;
       initialGear.body = ITEMS.chainmail;
+    } else if (jobId === 'aeromancer') {
+      initialGear.weapon = ITEMS.chrono_rod;
+      initialGear.body = ITEMS.silk_robe;
+      initialGear.accessory = ITEMS.mage_ring;
     } else if (jobId === 'necromancer') {
       initialGear.weapon = ITEMS.chrono_rod;
       initialGear.body = ITEMS.silk_robe;
