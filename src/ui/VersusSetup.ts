@@ -19,7 +19,7 @@ import { squadToTeam, TeamSpec } from '../core/Teams';
 import { loadTeams, TeamBuilder } from './TeamBuilder';
 import {
   defaultRules, DupeRule, MatchRules, MAX_LEVEL, MAX_SEATS, MAX_SUPPLIES, MAX_UNITS, MIN_LEVEL, MIN_SEATS, normalizeRules, normalizeRuleSet, normalizeSetup,
-  GIL_STEP, JP_STEP, MAX_GIL, MAX_JP, ROUND_CAPS, RuleSet, ruleSetOf, SEAT_CSS, SeatControl, suppliesFor, validateSetup, VersusSeat, VersusSetup, VersusVictory, WeatherRule, WEATHER_RULES, withRuleSet
+  clockText, GIL_STEP, GRACES, JP_STEP, MAX_GIL, MAX_JP, ROUND_CAPS, RuleSet, TIME_BANKS, TURN_TIMERS, ruleSetOf, SEAT_CSS, SeatControl, suppliesFor, validateSetup, VersusSeat, VersusSetup, VersusVictory, WeatherRule, WEATHER_RULES, withRuleSet
 } from '../core/Versus';
 
 const STORE = 'chess_rpg_tactics_versus_v1';
@@ -103,6 +103,8 @@ export class VersusSetupScreen {
   private panel: 'none' | 'save' | 'paste' | 'code' = 'none';
   /** The setup, or the Team Builder (0.64.0). */
   private view: 'setup' | 'teams' = 'setup';
+  /** Online settings show (grace, blind pick) when the screen sets up an online room (0.65.0). */
+  protected online = false;
   private builder = new TeamBuilder({
     limits: () => this.setup.rules,
     level: () => this.setup.level,
@@ -358,7 +360,7 @@ export class VersusSetupScreen {
   private moreRules(): HTMLElement {
     const r = this.setup.rules;
     const set = <K extends keyof MatchRules>(k: K, v: MatchRules[K]) => { r[k] = v; };
-    const onOff = (key: 'raise' | 'summons' | 'signatures' | 'levelSync', label: string) =>
+    const onOff = (key: 'raise' | 'summons' | 'signatures' | 'levelSync' | 'blindPick', label: string) =>
       this.seg(`r-${key}`, label, [['on', 'On'], ['off', 'Off']] as ['on' | 'off', string][], r[key] ? 'on' : 'off', (v) => { r[key] = v === 'on'; });
     const supplies = suppliesFor(r);
     const supplyText = Object.entries(supplies).map(([id, n]) => `${n} ${id === 'potion' ? 'Potion' : 'Phoenix Feather'}${n > 1 ? 's' : ''}`).join(', ') || 'none';
@@ -384,6 +386,14 @@ export class VersusSetupScreen {
         onOff('levelSync', 'Campaign squads at match level'),
         this.seg('r-dupes', 'Same job', [['any', 'Any'], ['two', 'Up to 2'], ['unique', 'One each']] as [DupeRule, string][], r.dupes, (v) => set('dupes', v))),
       r.roundCap ? h('p', { class: 'vs-blurb' }, `After round ${r.roundCap}, the side with the biggest share of its HP left wins.`) : null,
+      h('div', { class: 'vs-settings' },
+        this.stepper('r-timer', 'Turn timer', TURN_TIMERS.indexOf(r.turnTimer), 0, TURN_TIMERS.length - 1, (i) => set('turnTimer', TURN_TIMERS[i]), (i) => (TURN_TIMERS[i] ? clockText(TURN_TIMERS[i]) : 'None')),
+        this.stepper('r-bank', 'Time bank each', TIME_BANKS.indexOf(r.timeBank), 0, TIME_BANKS.length - 1, (i) => set('timeBank', TIME_BANKS[i]), (i) => (TIME_BANKS[i] ? clockText(TIME_BANKS[i]) : 'None')),
+        this.seg('r-timeout', 'When time runs out', [['auto', 'AUTO plays'], ['wait', 'Unit waits']] as ['auto' | 'wait', string][], r.onTimeout, (v) => set('onTimeout', v)),
+        this.online ? this.stepper('r-grace', 'Dropped player: grace', GRACES.indexOf(r.grace), 0, GRACES.length - 1, (i) => set('grace', GRACES[i]), (i) => (GRACES[i] ? clockText(GRACES[i]) : 'None')) : null,
+        this.online ? this.seg('r-after', 'Then', [['ai', 'AI takes over'], ['forfeit', 'They forfeit']] as ['ai' | 'forfeit', string][], r.afterGrace, (v) => set('afterGrace', v)) : null,
+        this.online ? onOff('blindPick', 'Hide teams until the start') : null),
+      r.turnTimer || r.timeBank ? h('p', { class: 'vs-blurb' }, `${r.turnTimer ? `Each turn has ${clockText(r.turnTimer)}` : 'Turns have no limit of their own'}${r.timeBank ? `; each player also has ${clockText(r.timeBank)} in the bank to top up slow turns` : ''}. When it's gone, ${r.onTimeout === 'auto' ? 'AUTO plays the turn' : 'the unit waits where it stands'}. The AI's turns aren't timed.`) : null,
       h('div', { class: 'ws-field' },
         h('span', { class: 'ws-label', id: 'vs-l-src' }, 'Teams allowed'),
         h('div', { class: 'vs-bans', role: 'group', 'aria-labelledby': 'vs-l-src' },

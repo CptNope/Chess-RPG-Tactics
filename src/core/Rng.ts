@@ -21,3 +21,42 @@ export function seededRng(seed: number): () => number {
 export function newSeed(): number {
   return Math.floor(Math.random() * 4294967296) >>> 0;
 }
+
+/**
+ * Dice that write down every roll (0.65.0). Online, the room rolls with its secret seed and sends
+ * each turn's rolls; `take` hands them over and starts a fresh list.
+ */
+export function recordingRng(inner: () => number): { rng: () => number; take: () => number[] } {
+  let rolls: number[] = [];
+  return {
+    rng: () => {
+      const v = inner();
+      rolls.push(v);
+      return v;
+    },
+    take: () => {
+      const out = rolls;
+      rolls = [];
+      return out;
+    }
+  };
+}
+
+/**
+ * Dice that replay rolls sent by the room (0.65.0), in order, so a browser draws a turn exactly as
+ * the room played it. When the rolls run out it falls back, and the room's state puts things right.
+ */
+export function tapeRng(fallback: () => number = Math.random): { rng: () => number; feed: (rolls: number[]) => void; left: () => number; missed: () => number } {
+  const tape: number[] = [];
+  let missed = 0;
+  return {
+    rng: () => {
+      if (tape.length) return tape.shift()!;
+      missed++;
+      return fallback();
+    },
+    feed: (rolls) => { tape.push(...rolls); },
+    left: () => tape.length,
+    missed: () => missed
+  };
+}

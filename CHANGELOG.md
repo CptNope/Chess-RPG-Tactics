@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.65.0] - 2026-11-29
+
+### Added
+- **Turn clock for versus.** Under More rules:
+  - a turn timer (15 s to 5 min);
+  - a time bank per player that tops up slow turns (1 to 15 min);
+  - what happens when time runs out: AUTO plays the turn, or the unit waits.
+- The clock shows at the top right during a person's turn; the AI's turns aren't timed.
+
+### Developer
+- Groundwork for online versus:
+  - dice that record their rolls, and dice that replay them (`recordingRng`, `tapeRng`);
+  - battle state as data (`core/Snapshot.ts`), with a viewer's filter for hidden traps;
+  - `playPlan`, which plays any decided turn.
+- Online-only rules (disconnect grace, what follows it, hidden teams) are in the rules object, ready for online rooms.
+- ADR 0070.
+- 5 new tests (443 total).
+
 ## [0.64.0] - 2026-11-29
 
 ### Added

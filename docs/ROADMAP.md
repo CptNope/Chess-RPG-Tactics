@@ -83,6 +83,7 @@ timeline
         0.62.0 : Hot-seat versus (V1)
         0.63.0 : Versus rule sets
         0.64.0 : The Team Builder (V2 done)
+        0.65.0 : Turn clock, online groundwork
 ```
 
 | Version | Theme | Highlights |
@@ -95,6 +96,7 @@ timeline
 | 0.8 | Play anywhere | Responsive HUD; mouse, keyboard, touch, pen and controller |
 | 0.8.1 | Documentation | Rewritten guides, roadmap, generated content reference, docs check in CI |
 | 0.9 | Own it, polish it | Original names, MIT license, lighting/sky/water/torches/bloom, quality tiers, merged terrain |
+| 0.65 | Turn clock and online groundwork | Turn timer and time bank in versus; dice that record and replay rolls, battle state as data: what online rooms need |
 | 0.64 | The Team Builder | Build versus teams to a JP and gil budget the campaign's way, bring a campaign squad, share teams as codes; completes V2 |
 | 0.63 | Versus rule sets | Every match rule a setting (supplies, raising, summons, weather, round limit, bans…); rule sets saved by name and shared as codes or links |
 | 0.62 | Hot-seat versus | 2–4 players on one device with preset teams and AI seats; last side standing or Leader; the first versus release ([plan](ONLINE_VERSUS.md)) |
@@ -156,7 +158,7 @@ timeline
 
 ## 2. Now / Next / Later
 
-*Reviewed for 0.64.0. The game now has a three-act campaign across two world maps, side battles, a market, items, mastery, difficulty, save slots and an installable offline build; most of what's left is depth for players who stay, and checks only a person can make.*
+*Reviewed for 0.65.0. The game now has a three-act campaign across two world maps, side battles, a market, items, mastery, difficulty, save slots and an installable offline build; most of what's left is depth for players who stay, and checks only a person can make.*
 
 ```mermaid
 flowchart LR
@@ -191,7 +193,7 @@ flowchart LR
 | **Install the app and play offline** | 0.19's offline build was tested in headless Chrome only | S | Android Chrome (Install app), iPhone Safari (Share → Add to Home Screen), desktop Chrome/Edge |
 | **Devlog and store update** | Devlogs for 0.13 to 0.23 are posted; 0.24's summons need one, with a clip | S | A short GIF of a grand summon would show the job best |
 
-### Next (0.65 –): online versus, new jobs and balance
+### Next (0.66 –): online versus, new jobs and balance
 
 The engine groundwork is done (0.41, 0.44) and the chapters had a balance pass on it (0.45). The Dark Knight (0.46) and the Shaman (0.47) came next, tuned with a like-for-like sweep (`SWAP=p1:<job>` for melee, `p3` for the back line). Totems (0.47) let tiles carry effects, 0.48 put hazards and hold zones on maps, 0.49 added traps hidden from the other side, 0.50 let spells burn, douse and poison the ground, 0.51 brought monsters that make it and thrive on it, the Necromancer (0.52) put the fallen back to work, 0.53 brought hazards, a hold and traps into the story, the Sapper (0.54) changes the map's shape, weather (0.55) changes the elements and the ground, and 0.56 gave every later chapter ground of its own.
 

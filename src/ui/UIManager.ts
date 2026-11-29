@@ -815,6 +815,10 @@ export class UIManager {
     if (mode === 'keyboard' || mode === 'gamepad') focusVisible(el);
   }
 
+  public hideFacingSelector(): void {
+    this.facingSelectorEl.classList.add('hidden');
+  }
+
   public showFacingSelector(currentFacing: FacingDirection): void {
     this.selectedFacing = currentFacing;
     const compassButtons = document.querySelectorAll('.compass-btn');
