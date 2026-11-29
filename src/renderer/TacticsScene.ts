@@ -26,6 +26,7 @@ import { createTileMaterials, buildMergedTerrain, sharedTime } from './TileShadi
 import { Decorations } from './Decorations';
 import { presetFor, createSkyTexture, AtmospherePreset } from './Atmosphere';
 import { QualityProfile, resolveQuality } from './GraphicsQuality';
+import { SEAT_COLORS } from '../core/Versus';
 
 export interface FloatingText {
   element: HTMLElement;
@@ -146,6 +147,16 @@ export class TacticsScene {
   private torches: { light: THREE.PointLight; flame: THREE.Mesh; base: number; seed: number }[] = [];
   private flameTex = this.createFlameTexture();
   private unitBlobs = new Map<string, THREE.Mesh>();
+  /** A versus unit's ring in its player's colour (0.62.0). */
+  private seatRings = new Map<string, THREE.Mesh>();
+  private seatRingGeom = new THREE.RingGeometry(0.3, 0.39, 28).rotateX(-Math.PI / 2);
+  /**
+   * Which units wear the enemy's look (palette, totem colours). In the campaign that's the enemy;
+   * in versus (0.62.0) every other player, so two sides never look alike.
+   */
+  public foeLook: (u: Unit) => boolean = (u) => (u.thrall?.team ?? u.team) === 'enemy';
+  /** Whose hidden traps are drawn: the squad's, or in versus the side whose turn it is (0.62.0). */
+  public showTrapsOf: (owner: Unit) => boolean = (o) => o.team === 'player';
   private blobGeom = new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2);
   private blobMat = new THREE.MeshBasicMaterial({ map: this.createBlobTexture(), transparent: true, depthWrite: false });
   private activeRing!: THREE.Mesh;
@@ -967,7 +978,7 @@ export class TacticsScene {
 
   /** Draws every standing totem of a living Shaman: a carved pole and a ring on its tile (0.47.0). */
   private syncTotems(units: Unit[]): void {
-    const list = units.flatMap((o) => (o.isDead ? [] : (o.totems ?? []).map((t) => ({ t, foe: o.team === 'enemy' }))));
+    const list = units.flatMap((o) => (o.isDead ? [] : (o.totems ?? []).map((t) => ({ t, foe: this.foeLook(o) }))));
     const key = list.map(({ t, foe }) => `${t.kind}@${t.x},${t.z}${foe ? '!' : ''}`).join('|');
     if (key === this.totemKey) return;
     this.totemKey = key;
@@ -1012,7 +1023,7 @@ export class TacticsScene {
 
   /** Draws the squad's own hidden traps, flat on their tiles (0.49.0). */
   private syncTraps(units: Unit[]): void {
-    const list = units.filter((o) => o.team === 'player').flatMap((o) => o.traps ?? []);
+    const list = units.filter((o) => this.showTrapsOf(o)).flatMap((o) => o.traps ?? []);
     if (this.mapTraps && this.grid) for (const t of this.grid.mapData.tiles) if (t.trap) list.push({ kind: t.trap, x: t.x, z: t.z });
     const key = list.map((t) => `${t.kind}@${t.x},${t.z}`).join('|');
     if (key === this.trapKey) return;
@@ -1057,6 +1068,13 @@ export class TacticsScene {
         this.unitBlobs.delete(id);
       }
     }
+    for (const [id, ring] of this.seatRings) {
+      if (!liveIds.has(id)) {
+        this.scene.remove(ring);
+        (ring.material as THREE.Material).dispose();
+        this.seatRings.delete(id);
+      }
+    }
     for (const [id, el] of this.overheadHpElements) {
       if (!liveIds.has(id)) {
         el.remove();
@@ -1081,6 +1099,12 @@ export class TacticsScene {
           this.scene.remove(deadBlob);
           this.unitBlobs.delete(unit.id);
         }
+        const deadRing = this.seatRings.get(unit.id);
+        if (deadRing) {
+          this.scene.remove(deadRing);
+          (deadRing.material as THREE.Material).dispose();
+          this.seatRings.delete(unit.id);
+        }
         continue;
       }
 
@@ -1103,6 +1127,13 @@ export class TacticsScene {
         this.scene.add(blob);
         this.unitBlobs.set(unit.id, blob);
       }
+      if (unit.seat !== undefined && !this.seatRings.has(unit.id)) {
+        const ring = new THREE.Mesh(this.seatRingGeom, new THREE.MeshBasicMaterial({ color: SEAT_COLORS[unit.seat] ?? 0xffffff, transparent: true, opacity: 0.8, depthWrite: false }));
+        ring.renderOrder = 4;
+        ring.raycast = () => undefined;
+        this.scene.add(ring);
+        this.seatRings.set(unit.id, ring);
+      }
 
       // Update Overhead Mini HP Bar stat fills
       let barEl = this.overheadHpElements.get(unit.id);
@@ -1118,8 +1149,12 @@ export class TacticsScene {
       }
 
       // A tamed monster changes sides mid-battle (0.28.0)
-      barEl.classList.toggle('player', unit.team === 'player');
-      barEl.classList.toggle('enemy', unit.team === 'enemy');
+      barEl.classList.toggle('player', unit.team === 'player' && unit.seat === undefined);
+      barEl.classList.toggle('enemy', unit.team === 'enemy' && unit.seat === undefined);
+      for (let s = 0; s < 4; s++) barEl.classList.toggle(`seat-${s}`, unit.seat === s); // versus (0.62.0)
+      barEl.classList.toggle('leader', !!unit.leader);
+      // ...and the seat's number, so sides don't rest on colour alone
+      if (unit.seat !== undefined) barEl.dataset.seat = String(unit.seat + 1);
       barEl.classList.toggle('boss', !!unit.isBoss);
       barEl.classList.toggle('enraged', !!unit.isEnraged);
 
@@ -1156,7 +1191,7 @@ export class TacticsScene {
   private updateFallenMarkers(): void {
     const fallen = new Set<string>();
     for (const unit of this.currentUnits) {
-      if (!unit.isDead) continue;
+      if (!unit.isDead || unit.fled) continue; // a versus seat that left takes its fallen with it (0.62.0)
       const body = unit.team !== 'player';
       if (body && (!this.showBodies || unit.spent)) continue;
       fallen.add(unit.id);
@@ -1261,15 +1296,16 @@ export class TacticsScene {
         const k = 1 - bob * 2;
         blob.scale.set(k, 1, k);
       }
+      this.seatRings.get(unit.id)?.position.set(unit.x + offsetX, height + 0.018, unit.z + offsetZ);
       if (unit.id === this.activeUnitId) {
         this.activeRing.visible = true;
         this.activeRing.position.set(unit.x + offsetX, height + 0.02, unit.z + offsetZ);
-        (this.activeRing.material as THREE.MeshBasicMaterial).color.setHex(unit.team === 'player' ? 0xf4c430 : 0xef4444);
+        (this.activeRing.material as THREE.MeshBasicMaterial).color.setHex(unit.seat !== undefined ? 0xffffff : unit.team === 'player' ? 0xf4c430 : 0xef4444);
       }
 
       const relativeFacing = this.calculateRelativeFacing(walkFacing || unit.facing);
       // A thrall keeps the look of the side it fell on (0.52.0)
-      const isEnemy = (unit.thrall?.team ?? unit.team) === 'enemy';
+      const isEnemy = this.foeLook(unit);
       // Animation frame: strike while lunging, flinch on recoil, stride while walking, else breathe
       const frame: SpriteFrame = tween?.type === 'lunge' ? 'attack'
         : tween?.type === 'recoil' ? 'hurt'
@@ -1419,7 +1455,7 @@ export class TacticsScene {
   /** The unit as it looks on screen right now, as an effect actor (for heals, poison, haste...). */
   public fxActorFor(unit: Unit): FxActor {
     const view = this.calculateRelativeFacing(unit.facing);
-    const team = (unit.thrall?.team ?? unit.team) === 'enemy';
+    const team = this.foeLook(unit);
     return actorFromSprite(`${unit.jobId}|${view}|${team}`, drawSprite(unit.jobId, view, team, 'idle0'));
   }
 

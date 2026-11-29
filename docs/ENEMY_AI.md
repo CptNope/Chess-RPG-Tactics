@@ -119,6 +119,14 @@ The squad's AUTO plans with `holdBack`:
 
 Enemies don't use `holdBack`: their caution stays as the difficulty sets it, and they keep pressing forward.
 
+### Versus leaders (0.62)
+
+Under the Leader victory (ADR 0067), a unit with `leader` set changes the AI's sums on both sides:
+- **A foe's leader:** damage to it counts ×1.4, and a likely KO adds 80, like a boss's +40 doubled.
+- **Its own leader:** it counts as precious (+30 to the risk of a deadly spot), and it always plans as if `holdBack` were on, so it never walks where it would likely fall.
+
+In versus, AI seats play with full caution and their seat's pouch, and have no cap on raises.
+
 ### Weather (0.55)
 
 The AI reads the weather through the forecast, which takes it from the grid: in the rain its fire scores lower and its lightning higher, in fog its shots from afar count their lower odds, and in snow its reach (`getReachableTiles`) is a step shorter. Nothing else in the planner knows about weather.
@@ -160,6 +168,7 @@ With a Hold objective (`zone`, 0.48) a unit's walk heads for the zone first and 
 | Threat map: marks a foe's reach, ignores sleepers, spares foes about to fall; a hurt archer shoots from out of reach (light and full caution); light caution leaves a healthy unit's plan unchanged | `tests/smarter-enemies.test.ts` |
 | Drinks a Potion when hurt with nothing to hit, keeps it when healthy; a Phoenix Feather respects the raise cap; salvage stops at the stack limit | `tests/smarter-enemies.test.ts` |
 | AUTO (`holdBack`) won't walk a healthy unit into a deadly spot with nothing to hit; without it, it walks on | `tests/hold-back.test.ts` |
+| In versus, the AI finishes a foe's leader before an ordinary unit | `tests/versus.test.ts` |
 | With `guardZone`, a unit walks as if there were no zone; without it, it heads for the zone | `tests/story-ground.test.ts` |
 | Toward a hold zone, the squad leans that way but doesn't race straight at it | `tests/mirror-duels.test.ts` |
 | The wind's worth: a foe thrown onto embers counts, an ally about to fall is worth pulling clear | `tests/aeromancer.test.ts` |

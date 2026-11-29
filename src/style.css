@@ -2482,3 +2482,73 @@ html[data-text-size="larger"] { --ts: 1.3; }
 #weather-badge[data-weather='snow'] { border-color: #e2e8f0; }
 #weather-badge[data-weather='fog'] { border-color: #94a3b8; }
 body.workshop-open #weather-badge { display: none; }
+
+/* ---------------------------------------------------------------------------
+   Hot-seat versus (0.62.0): the setup screen, seat colours, the hand-over
+   --------------------------------------------------------------------------- */
+:root { --seat-0: #3b82f6; --seat-1: #ef4444; --seat-2: #22c55e; --seat-3: #eab308; }
+#versus-screen { z-index: 60; }
+.vs-window { width: min(920px, 96vw); max-height: 92vh; overflow-y: auto; gap: 12px; }
+.vs-intro, .vs-blurb { margin: 0; font-family: var(--font-retro); font-size: calc(17px * var(--ts)); color: var(--text-muted); line-height: 1.25; }
+.vs-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; }
+.vs-seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.vs-seat {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px;
+  background: #0d1729; border: 1px solid var(--panel-border); border-top: 4px solid var(--seat); border-radius: 3px;
+}
+.vs-seat-head { display: flex; align-items: center; gap: 8px; }
+.vs-chip { display: inline-block; width: 12px; height: 12px; flex-shrink: 0; background: var(--seat); border: 1px solid #000; margin-right: 6px; vertical-align: -1px; }
+.vs-seat-head .vs-chip { margin-right: 0; }
+.vs-name { flex: 1; min-width: 0; }
+.vs-seat .hud-select { width: 100%; }
+.vs-roster { margin: 0; font-family: var(--font-retro); font-size: calc(15px * var(--ts)); color: var(--text-light); line-height: 1.25; }
+.vs-side { align-items: center; }
+.vs-side .ws-label { flex: 0 0 auto; margin-right: 4px; }
+.vs-actions { align-items: center; }
+.vs-problem { margin: 0 auto 0 0; color: #fca5a5; font-family: var(--font-retro); font-size: calc(17px * var(--ts)); }
+.vs-actions button:disabled { opacity: 0.5; cursor: not-allowed; }
+.vs-handover { margin: 6px 0; font-family: var(--font-pixel); font-size: calc(12px * var(--ts)); color: var(--seat); text-align: center; }
+.vs-handover .vs-chip { width: 16px; height: 16px; }
+.vs-summary { width: 100%; border-collapse: collapse; font-family: var(--font-retro); font-size: calc(18px * var(--ts)); }
+.vs-summary th { text-align: left; color: var(--text-muted); font-weight: normal; border-bottom: 1px solid var(--panel-border); padding: 4px 6px; }
+.vs-summary td { padding: 4px 6px; border-bottom: 1px solid #16243b; }
+.vs-summary th:not(:first-child), .vs-summary td:not(:first-child) { text-align: right; }
+.vs-summary tr.vs-won td:first-child { color: var(--gold); }
+@media (max-width: 480px) { .vs-settings { grid-template-columns: 1fr 1fr; } }
+
+/* Seat colours on the HP bars, the turn order and the unit card */
+.unit-overhead-hp.seat-0 { border-color: var(--seat-0); box-shadow: 0 0 4px var(--seat-0); }
+.unit-overhead-hp.seat-1 { border-color: var(--seat-1); box-shadow: 0 0 4px var(--seat-1); }
+.unit-overhead-hp.seat-2 { border-color: var(--seat-2); box-shadow: 0 0 4px var(--seat-2); }
+.unit-overhead-hp.seat-3 { border-color: var(--seat-3); box-shadow: 0 0 4px var(--seat-3); }
+.timeline-unit.seat-0 { background: linear-gradient(135deg, #1e3a8a, #0f172a); }
+.timeline-unit.seat-1 { background: linear-gradient(135deg, #7f1d1d, #0f172a); }
+.timeline-unit.seat-2 { background: linear-gradient(135deg, #14532d, #0f172a); }
+.timeline-unit.seat-3 { background: linear-gradient(135deg, #713f12, #0f172a); }
+.status-badge.status-seat { background: #0f172a; color: #fff; border: 1px solid currentColor; }
+.status-badge.status-seat.seat-0 { color: #93c5fd; }
+.status-badge.status-seat.seat-1 { color: #fca5a5; }
+.status-badge.status-seat.seat-2 { color: #86efac; }
+.status-badge.status-seat.seat-3 { color: #fde047; }
+
+/* A Checkmate leader's crown, left of its HP bar */
+.unit-overhead-hp.leader::before {
+  content: '♛'; position: absolute; left: -13px; top: -5px;
+  color: #fde047; font-size: calc(12px * var(--ts)); line-height: 1; text-shadow: 0 1px 0 #000, 0 0 3px #000;
+}
+
+/* The seat's number right of its HP bar: red and green seats can look alike */
+.unit-overhead-hp[data-seat]::after {
+  content: attr(data-seat); position: absolute; right: -10px; top: -3px;
+  color: #fff; font-family: var(--font-pixel); font-size: calc(7px * var(--ts)); line-height: 1; text-shadow: 0 1px 0 #000, 0 0 2px #000;
+}
+@media (pointer: coarse) {
+  .vs-window .ws-btn, .vs-window .hud-select, .vs-window .ws-input { min-height: 44px; }
+}
+
+/* In a match: no squad, no saving, no changing the map */
+body.versus-match #btn-job-menu,
+body.versus-match #btn-save-game,
+body.versus-match #btn-difficulty,
+body.versus-match #btn-workshop,
+body.versus-match #system-menu .menu-field:has(#map-select) { display: none; }

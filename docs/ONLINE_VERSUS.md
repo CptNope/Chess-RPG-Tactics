@@ -2,7 +2,7 @@
 
 A plan for **2 to 4 players battling each other online**. Each player brings their campaign squad, a preset team, or a team built on a fixed JP budget. The server runs on Cloudflare.
 
-> **Status: later.** Versus itself isn't scheduled. What *is* under way is the groundwork in the game's code (section 4), so versus can be added without tearing the battle code apart. Part 1 shipped in 0.41 ([ADR 0046](adr/0046-battle-engine-groundwork.md)). This page is a proposal; once a part ships, its design decision becomes an ADR and this page is updated.
+> **Status: V1 shipped.** Hot-seat versus shipped in 0.62 ([ADR 0067](adr/0067-hot-seat-versus.md)), on the engine groundwork from 0.41 and 0.44. Next is V2 (Team Builder, rule sets), then V3 (online duels). This page is a proposal; once a part ships, its design decision becomes an ADR and this page is updated.
 
 ---
 
@@ -212,7 +212,7 @@ The first two are worth doing even if online play never ships: the game gets rep
 - The engine writes every step to an event log.
 - A whole battle replays from its seed and intents, event for event.
 
-**Part 3 (with V1):** the game drives its turns from the engine's events instead of its own loop.
+**Part 3 (moved to V3, ADR 0067):** the game drives its turns from the engine's events instead of its own loop. Hot-seat didn't need it: the rules already tell who controls a unit (`team`) apart from its side (`alliance`), and a match on one device runs the campaign's own loop. It comes with online duels, where the server decides turns.
 
 ---
 
@@ -223,7 +223,7 @@ Groundwork comes first and ships as ordinary releases between the game's other w
 ```mermaid
 flowchart LR
     G1["0.41<br/>Groundwork 1<br/>sides · seeded dice · rules · actions"] --> G2["0.44<br/>Groundwork 2<br/>turn loop · events · replays"]
-    G2 -.-> V1["V1<br/>Hot-seat versus<br/>2–4 on one device"]
+    G2 --> V1["0.62<br/>V1 · Hot-seat versus<br/>2–4 on one device"]
     V1 --> V2["V2<br/>Team Builder · rule sets<br/>JP budget · codes"]
     V2 --> V3["V3<br/>Online duels<br/>Cloudflare room"]
     V3 --> V4["V4<br/>3–4 players online<br/>FFA · 2v2 · AI seats"]
@@ -234,9 +234,9 @@ flowchart LR
 | :---: | :--- | :--- | :---: |
 | **0.41** | **Groundwork 1** | `isFoe` / `isAlly`; a seeded RNG per battle; `BattleRules`; `resolveAction` in `src/core`, used by `main.ts` (which only presents) and by the balance sim. No visible change. **Test:** the same seed resolves an action the same way | M |
 | **0.44** | **Groundwork 2** | Turn start (calls, encores, poison), end of turn and victory in `src/core/Battle.ts`; `apply(intent)` with `check`, and an event log; the balance sim on the engine. **Test:** a recorded battle replayed from its seed and intents gives the same events | L |
-| **V1** | **Hot-seat versus** | The game drives its turns from the engine's events (groundwork part 3). "Versus" on the title screen: 2–4 players on one device or controller, preset teams, preset rule sets. Side colours (ring + banner), "Player 2's turn" handover screen, every victory condition, AI seats. Two or three versus maps with corner zones | M |
+| **0.62 (V1)** | **Hot-seat versus** (done, [ADR 0067](adr/0067-hot-seat-versus.md)) | "Versus" on the title screen: 2–4 players on one device, 8 preset teams, 5 preset rule sets, AI seats, sides for 2v2. Seat rings and colours, a "pass the device" screen, last side standing or Leader (Checkmate). Every story map works: zones are worked out per map | M |
 | **V2** | **Team Builder and rule sets** | Build teams to a budget; preset teams in the same format; export a campaign squad; the rule-set editor; team and rule codes to save and share; `validateTeam` and `validateRules` with tests for every rule | M |
-| **V3** | **Online duels** | `server/` folder: Worker + Room Durable Object (`wrangler`), deployed by a GitHub Action. Create/join by code, lobby, ready check, turn timer by alarm, rejoin by token, version check. Two players | L |
+| **V3** | **Online duels** | Groundwork part 3 first (the game drives its turns from the engine's events). `server/` folder: Worker + Room Durable Object (`wrangler`), deployed by a GitHub Action. Create/join by code, lobby, ready check, turn timer by alarm, rejoin by token, version check. Two players | L |
 | **V4** | **Up to four online** | Free-for-all, alliances and AI seats online; AUTO on timeout and disconnect; forfeits | M |
 | **V5** | **Polish** | Rematch; match summary; replays (the action log, downloadable, played back with the engine); rate limits and name filtering. Maybe a quick-match queue (one more Durable Object) | M |
 

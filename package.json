@@ -1,7 +1,7 @@
 {
   "name": "chess-rpg-tactics",
   "private": true,
-  "version": "0.61.0",
+  "version": "0.62.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,6 +12,7 @@
     "build:itch": "npm run build && node scripts/package-itch.mjs",
     "balance": "vite-node scripts/balance-sim.ts",
     "duels": "vite-node scripts/duels.ts",
+    "versus": "vite-node scripts/versus-sim.ts",
     "docs:gen": "vite-node scripts/gen-docs.ts",
     "docs:check": "vite-node scripts/gen-docs.ts --check",
     "playtest": "node scripts/playtest.mjs"

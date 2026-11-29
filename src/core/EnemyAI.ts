@@ -122,7 +122,7 @@ export function unitsInBlast(caster: Unit, ability: Ability, cx: number, cz: num
   return units.filter((u) => {
     if (u.isDead !== !!ability.revive) return false;
     // The fallen can only be raised where nobody is standing, and never a boss
-    if (ability.revive && (u.isBoss || units.some((o) => !o.isDead && o.x === u.x && o.z === u.z))) return false;
+    if (ability.revive && (u.isBoss || u.fled || units.some((o) => !o.isDead && o.x === u.x && o.z === u.z))) return false;
     const dist = Math.abs(u.x - cx) + Math.abs(u.z - cz);
     if (dist > ability.aoe) return false;
     return supportive ? isAlly(u, caster) : isFoe(u, caster);
@@ -264,9 +264,10 @@ function scoreAbility(caster: Unit, ability: Ability, victims: Unit[], grid: Bat
     let dmg = fc.expectedDamage * (fc.willDualWield ? 1.9 : 1);
     dmg = Math.min(dmg, v.currentHp);
     const support = isSupportCaster(v);
-    score += (dmg / v.maxHp) * 100 * p * (support ? 1.3 : 1);
+    // A versus leader (0.62.0) is the match under the Leader victory: hit it harder, finish it first
+    score += (dmg / v.maxHp) * 100 * p * (support ? 1.3 : 1) * (v.leader ? 1.4 : 1);
     if (fc.expectedDamage >= v.currentHp) {
-      score += (120 + (v.isBoss ? 40 : 0) + (support ? 30 : 0)) * p; // likely kill
+      score += (120 + (v.isBoss ? 40 : 0) + (support ? 30 : 0) + (v.leader ? 80 : 0)) * p; // likely kill
       if (p >= 0.7 && isFoe(v, caster)) kills?.add(v.id);
     }
     if (ability.appliesStatus && !v.statuses.some((s) => s.type === ability.appliesStatus) && !guardsAgainst(v, ability.appliesStatus)) score += 15 * p;
@@ -485,7 +486,9 @@ export function planTurn(unit: Unit, units: Unit[], grid: BattleGrid, opts: Plan
   // One turn ahead (0.31.0): what the foes could do to this unit, tile by tile
   // 'light' caution only kicks in once the unit is hurt: a wounded enemy backs off or heals
   const threat = opts.caution === 'full' || (opts.caution === 'light' && unit.currentHp < unit.maxHp * 0.5) ? threatMap(unit, units, grid) : null;
-  const precious = (isSupportCaster(unit) ? 15 : 0) + (unit.isBoss ? 15 : 0);
+  const precious = (isSupportCaster(unit) ? 15 : 0) + (unit.isBoss ? 15 : 0) + (unit.leader ? 30 : 0);
+  // A versus leader (0.62.0) is guarded like the squad on AUTO: it never walks where it would likely fall
+  const holdBack = opts.holdBack || !!unit.leader;
   /** What ending the turn on a tile risks: a lot where the unit would likely fall, a little per HP otherwise. */
   const risk = (x: number, z: number, hpAfter: number, spared?: Set<string>) => {
     if (!threat) return 0;
@@ -493,7 +496,7 @@ export function planTurn(unit: Unit, units: Unit[], grid: BattleGrid, opts: Plan
     // The threat is an average: crits, blows from behind and a lucky roll go past it, so for the
     // squad's AUTO a spot where the average comes near the unit's HP is already deadly (0.45.0).
     // Enemies keep the plain average: their caution is set by the difficulty
-    if (danger * (opts.holdBack ? LETHAL_MARGIN : 1) >= hpAfter) return 30 + precious;
+    if (danger * (holdBack ? LETHAL_MARGIN : 1) >= hpAfter) return 30 + precious;
     return opts.caution === 'full' ? (danger / unit.maxHp) * 15 : 0;
   };
 
@@ -791,7 +794,7 @@ export function planTurn(unit: Unit, units: Unit[], grid: BattleGrid, opts: Plan
   const walkRisk = (t: { x: number; z: number }) => {
     if (!threat || opts.caution !== 'full') return 0;
     const r = risk(t.x, t.z, unit.currentHp);
-    if (r >= 30 && opts.holdBack) return r;
+    if (r >= 30 && holdBack) return r;
     return r * (unit.currentHp < unit.maxHp * 0.4 ? 0.4 : 0.1);
   };
   // With a hold objective (0.48.0) the walk heads for the zone and the foes alike (0.58.0; it used to

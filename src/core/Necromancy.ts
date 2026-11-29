@@ -23,7 +23,7 @@ export const DARK_PACT_TURNS = 5;
 
 /** Bodies (fallen units) lying on tiles nobody stands on, not yet spent. */
 export function bodies(units: readonly Unit[]): Unit[] {
-  return units.filter((u) => u.isDead && !u.spent && !units.some((o) => !o.isDead && o.x === u.x && o.z === u.z));
+  return units.filter((u) => u.isDead && !u.spent && !u.fled && !units.some((o) => !o.isDead && o.x === u.x && o.z === u.z));
 }
 
 /** The body at (x, z), if one can be worked there. */

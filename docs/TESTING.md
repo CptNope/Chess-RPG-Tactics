@@ -10,7 +10,7 @@ What is tested, how to run it, and what still needs a human.
 flowchart TB
     subgraph Auto["Automated in CI (every push and PR)"]
         T1["Type check<br/>tsc"]
-        T2["Unit tests<br/>vitest · 401 tests"]
+        T2["Unit tests<br/>vitest · 414 tests"]
         T3["Build smoke test<br/>check-dist.mjs"]
         T4["Docs check<br/>CONTENT_REFERENCE.md current"]
         T5["Browser play-tests<br/>npm run playtest · 8 checks"]
@@ -43,7 +43,7 @@ flowchart TB
 
 ## 2. Unit tests (`tests/core.test.ts`, `tests/scenario.test.ts`, `tests/jobs-gear.test.ts`, `tests/progression.test.ts`, `tests/items-world.test.ts`, `tests/side-mastery.test.ts`, `tests/slots-difficulty.test.ts`, `tests/chemist.test.ts`, `tests/engine.test.ts`, `tests/chain.test.ts`, `tests/side-story.test.ts`, `tests/battle.test.ts`, `tests/hold-back.test.ts`, …)
 
-All 401 tests import `src/core` and `src/data` directly in Node. No browser is needed.
+All 414 tests import `src/core` and `src/data` directly in Node. No browser is needed.
 
 | Group | Tests | Guards against |
 | :--- | :---: | :--- |
@@ -159,7 +159,19 @@ npm run duels -- 20 5 sapper,monk   # just these, at Lv 5
 npm run duels -- 20 10 --only=knight # one job's pairings, in seconds (0.58)
 ```
 
-Read it as raw strength in a stand-up fight. Jobs that win by support, position or the ground (Bard, Dancer, Shaman, Sapper) look weaker here than in a campaign squad, and the chapter sweeps (`SWAP`) remain the test for those. ADR 0062 has the first results.
+### Versus presets (`npm run versus`, 0.62)
+
+`scripts/versus-sim.ts` plays the 8 preset teams against each other, AI against AI, going round the 11 maps. Sides swap ends every match, and a match past 400 turns is a draw.
+
+```bash
+npm run versus -- 22 8 4                   # Classic duel: 4 v 4 at Lv 8, 22 per pair (~2 minutes)
+npm run versus -- 22 8 4 --victory=leader  # Checkmate
+npm run versus -- 120 8 3 --brawl          # four-way free-for-alls: each team's share of wins (25% is even)
+```
+
+ADR 0067 has the results the presets were tuned to.
+
+Read the mirror duels as raw strength in a stand-up fight. Jobs that win by support, position or the ground (Bard, Dancer, Shaman, Sapper) look weaker here than in a campaign squad, and the chapter sweeps (`SWAP`) remain the test for those. ADR 0062 has the first results.
 
 ---
 

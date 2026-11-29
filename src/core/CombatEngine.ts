@@ -359,7 +359,7 @@ export class CombatEngine {
    * never work on a boss, so a kill that ends a fight stays a kill); everything else, the living.
    */
   public static itemCanTarget(ability: Ability, target: Unit): boolean {
-    return ability.revive ? target.isDead && !target.isBoss : !target.isDead;
+    return ability.revive ? target.isDead && !target.isBoss && !target.fled : !target.isDead;
   }
 
   /** Brings a fallen unit back: on its feet at a share of max HP, statuses gone, CT at zero. */

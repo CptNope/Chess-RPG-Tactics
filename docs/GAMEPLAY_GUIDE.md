@@ -1,6 +1,6 @@
 # Gameplay Guide
 
-Everything a player needs: how a battle works, the campaign, the Trials, the Workshop, and tips. Exact numbers live in the [Content Reference](CONTENT_REFERENCE.md).
+Everything a player needs: how a battle works, the campaign, the Trials, versus, the Workshop, and tips. Exact numbers live in the [Content Reference](CONTENT_REFERENCE.md).
 
 ![Battle on Riverside Ruins](images/battle-desktop.webp)
 
@@ -340,7 +340,20 @@ Press **H**, the **?** button, or **View/Back** on a controller in-game for the 
 
 ---
 
-## 9. The Workshop: build your own battles
+## 9. Versus: play your friends
+
+**Versus** on the title screen is for 2 to 4 players on one device (0.62). Online play comes later ([the plan](ONLINE_VERSUS.md)).
+
+- **Seats.** Give each player a name, choose a person or the AI, and pick one of 8 preset teams. With 3 or 4 players, each seat also picks a side, A to D. Seats on the same side are allies: their spells skip each other, and their heals and buffs reach each other. Bottom corners against top corners makes a 2v2.
+- **The match.** Units per player (1–5), their level (1–20) and the map (any of the 11, or random). The rule-set buttons fill these in for you: Classic duel, Checkmate, Four-way brawl, Two on two, Low-level scramble.
+- **Winning.** *Last standing*: the last side with anyone up wins. *Leader*: each team's first unit leads it (♛). When a leader falls, its whole team leaves the field and can't be raised, so guard yours and hunt theirs.
+- **Passing the device.** When a turn goes to another person, a screen covers the board until they press **Ready**. A Ranger's traps are drawn only for the side holding the device, so hand it over before you look.
+- **Telling sides apart.** Rings under the units and edges on their HP bars show each player's colour (blue, red, green, gold), with the seat number beside the bar. The turn order and the unit card name the player.
+- **What carries over.** Nothing. Each player shares 2 Potions and a Phoenix Feather; nobody earns EXP or JP, stolen gear goes back at the end, and the match isn't saved. Your campaign is exactly as you left it.
+
+---
+
+## 10. The Workshop: build your own battles
 
 Menu → **Workshop**. Everything saves in this browser as you work.
 
@@ -383,7 +396,7 @@ Workshop battles, chains included, use your real squad, which keeps any EXP, JP 
 
 ---
 
-## 10. Tips
+## 11. Tips
 
 1. **Face your enemies when you WAIT.** Back attacks are +30% damage with a 30% crit chance.
 2. **Take the high ground** with archers and mages.

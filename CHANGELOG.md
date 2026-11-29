@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.62.0] - 2026-11-29
+
+### Added
+- **Versus, hot-seat.** "Versus" on the title screen: 2 to 4 players on one device, the first step toward online battles.
+  - Each seat is a person or the AI, with a name, one of **8 preset teams** and a side. Seats on the same side are allies, so a 2v2 works.
+  - Pick units per player (1–5), level (1–20) and a map, any of the 11 story maps or random.
+  - **Victory:** last side standing, or **Leader**: KO a team's leader (♛) and the whole team leaves the field.
+  - **5 preset rule sets:** Classic duel, Checkmate, Four-way brawl, Two on two, Low-level scramble.
+  - When the turn passes to another person, a "pass the device" screen covers the board. A Ranger's hidden traps show only for the side holding the device.
+  - Each player's units stand on a ring in their colour (blue, red, green, gold), with the seat number by the HP bar.
+  - A match never touches your campaign: no saving, no JP or EXP, and stolen gear isn't kept. The last setup is remembered for a quick rematch.
+
+### Developer
+- `core/Versus.ts` (seats, zones worked out per map, leaders, who wins); the engine plays and replays versus matches (`BattleSetup.versus`).
+- `npm run versus`: preset teams against each other (duels, Checkmate, `--brawl`).
+- Groundwork part 3 (the game driven by the engine's events) moves to online duels (V3).
+- ADR 0067.
+- 13 new tests (414 total).
+
 ## [0.61.0] - 2026-11-29
 
 ### Changed

@@ -27,6 +27,9 @@ import { ActionContext, TrapStep, walkInto, ActionHit, forecastFor, resolveActio
 import { newSeed, seededRng } from './core/Rng';
 import { battleOutcome, noteTurn } from './core/Battle';
 import { CAMPAIGN_RULES } from './core/Rules';
+import { buildVersusUnits, pickMap, retireLeaderless, SEAT_CSS, versusOutcome, VersusOutcome, VERSUS_RULES, VersusSetup } from './core/Versus';
+import { allianceOf } from './core/Sides';
+import { VersusSetupScreen } from './ui/VersusSetup';
 import { Unit, Ability, CombatForecast, FacingDirection, DialogueLine, CampaignChapter, TileData } from './core/types';
 import { CAMPAIGN_CHAPTERS } from './data/campaign';
 import { ITEMS, STARTING_ARMORY } from './data/items';
@@ -158,6 +161,15 @@ class TacticsGame {
     round: number; roundActed: Set<string>; held: number; rng: () => number;
   } | null = null;
 
+  // Hot-seat versus (0.62.0)
+  private versusUI!: VersusSetupScreen;
+  /** The match being played, while mode is 'versus'. */
+  private versusSetup: VersusSetup | null = null;
+  /** Each seat's supplies. */
+  private versusPouches: Record<string, number>[] = [];
+  /** The seat the device was last handed to: a person's turn on another seat asks to pass it on. */
+  private handedTo: number | null = null;
+
   /** Rounds for the "survive" objective: a round ends once every living unit has had a turn. */
   private round = 1;
   private roundActed = new Set<string>();
@@ -247,7 +259,7 @@ class TacticsGame {
       this.world.refresh();
     });
     this.ui.armory = this.armory;
-    this.ui.inventory = () => this.inventory;
+    this.ui.inventory = () => (this.mode === 'versus' ? this.seatPouch(this.turnManager?.activeUnit) : this.inventory);
     this.ui.shop = {
       gil: () => this.gil,
       stock: () => shopStock(this.shopLevel()),
@@ -275,6 +287,14 @@ class TacticsGame {
     this.scene.focusOn(lead.x, this.grid.getHeight(lead.x, lead.z), lead.z);
 
     this.fx = new BattleFx(this.scene);
+    // Versus (0.62.0): every other player wears the enemy's look; traps show for the side at the device
+    this.scene.foeLook = (u) => (u.seat !== undefined ? u.seat % 2 === 1 : (u.thrall?.team ?? u.team) === 'enemy');
+    this.scene.showTrapsOf = (o) => (this.mode === 'versus' ? this.viewerSide() !== null && allianceOf(o) === this.viewerSide() : o.team === 'player');
+    this.versusUI = new VersusSetupScreen({
+      start: (s) => this.startVersus(s),
+      back: () => { this.versusUI.close(); this.showTitle(); },
+      focus: (el) => this.ui.focusForNav(el)
+    });
 
     this.workshop = new Workshop({
       scene: this.scene,
@@ -539,10 +559,11 @@ class TacticsGame {
   private bindEvents(): void {
     this.ui.onMapChanged = (mapId) => {
       // The battlefield picker belongs to a battle: on the world map there is none to redraw
+      if (this.mode === 'versus') return this.ui.showBanner('THE MAP IS SET FOR THE MATCH');
       if (!this.world.isOpen) this.switchBattlefield(mapId);
     };
 
-    this.ui.onWorkshop = () => this.openWorkshop();
+    this.ui.onWorkshop = () => (this.mode === 'versus' ? this.ui.showBanner('FINISH THE MATCH FIRST') : this.openWorkshop());
 
     document.getElementById('btn-rot-left')?.addEventListener('click', () => {
       SoundFX.playMenuBlip();
@@ -573,7 +594,7 @@ class TacticsGame {
       this.ui.addLogEntry(`[SYSTEM] BGM ${isMuted ? 'muted' : 'enabled'}.`, 'system');
     };
 
-    this.ui.onSaveGame = () => this.openSlots('save');
+    this.ui.onSaveGame = () => (this.mode === 'versus' ? this.ui.showBanner('VERSUS MATCHES AREN\'T SAVED') : this.openSlots('save'));
     this.ui.onLoadGame = () => this.openSlots('load');
     document.getElementById('btn-difficulty')!.addEventListener('click', () => {
       const next = DIFFICULTY_ORDER[(DIFFICULTY_ORDER.indexOf(this.difficulty) + 1) % DIFFICULTY_ORDER.length];
@@ -680,6 +701,7 @@ class TacticsGame {
   }
 
   private openTeamFor(unit: Unit | null): void {
+    if (this.mode === 'versus') return this.ui.showBanner('TEAMS ARE SET FOR THE MATCH');
     const idx = unit ? this.squad.findIndex((u) => u.id === unit.id) : 0;
     this.ui.populateJobCustomizer(this.squad, Math.max(0, idx));
     this.ui.openJobModal();
@@ -692,6 +714,11 @@ class TacticsGame {
   /** Esc, controller B, two-finger tap, pen eraser: close the top thing, or step back. */
   private cancelAction(): void {
     if (this.ui.isHelpOpen) return this.ui.toggleHelp(false);
+    if (this.versusUI.isOpen) {
+      // Back from the versus screen to the title (0.62.0)
+      this.versusUI.close();
+      return this.showTitle();
+    }
     if (this.isTitleOpen) return;
     if (this.ui.isSystemMenuOpen) return this.ui.toggleSystemMenu(false);
     if (this.ui.isJobModalOpen) return this.ui.closeJobModal();
@@ -898,6 +925,11 @@ class TacticsGame {
   // ---------------------------------------------------------------------------
 
   private saveGame(announce: boolean): void {
+    // A versus match never touches the campaign save (0.62.0)
+    if (this.mode === 'versus') {
+      if (announce) this.ui.showBanner('VERSUS MATCHES AREN\'T SAVED');
+      return;
+    }
     // Workshop battles never overwrite campaign progress: save the chapter you'll return to
     // Between missions (and in the Trials) the story's place is the campaign chapter, not the last battlefield
     const inStoryBattle = this.mode === 'campaign' && !this.world.isOpen;
@@ -942,6 +974,7 @@ class TacticsGame {
   }
 
   private restoreFromSave(data: GameSaveData): void {
+    this.leaveVersus();
     SoundFX.playTurnChime();
     this.ui.hideResultModal();
 
@@ -1044,6 +1077,11 @@ class TacticsGame {
     this.round = 1;
     this.roundActed.clear();
     this.held = 0;
+    if (this.mode === 'versus' && this.versusSetup) {
+      const v = this.versusSetup;
+      for (const s of v.seats) this.ui.addLogEntry(`[VERSUS] ${s.name} (${s.control === 'human' ? 'person' : 'AI'}), side ${'ABCD'[s.side]}.`, 'system');
+      this.ui.addLogEntry(v.victory === 'leader' ? '[OBJECTIVE] KO the other side\'s leaders (♛). A team whose leader falls leaves the field.' : '[OBJECTIVE] Be the last side standing.', 'system');
+    }
     const wx = this.grid.mapData.weather;
     if (wx) this.ui.addLogEntry(`[WEATHER] ${WEATHER[wx].name}: ${WEATHER[wx].blurb}`, 'system'); // (0.55.0)
     const obj = this.currentChapter.objective;
@@ -1129,7 +1167,7 @@ class TacticsGame {
     this.scene.focusOn(activeUnit.x, height, activeUnit.z);
     this.scene.setCursor(activeUnit.x, activeUnit.z);
 
-    this.ui.addLogEntry(`[TURN] ${activeUnit.name} (${activeUnit.team.toUpperCase()}) is ready to act.`, 'turn');
+    this.ui.addLogEntry(`[TURN] ${activeUnit.name} (${this.sideLabel(activeUnit)}) is ready to act.`, 'turn');
 
     if (poisonDamage) {
       this.scene.spawnFloatingDamage(activeUnit.x, height, activeUnit.z, `POISON -${poisonDamage}`, 'damage');
@@ -1196,9 +1234,11 @@ class TacticsGame {
     this.ui.updateUnitCard(activeUnit, height);
     this.ui.populateActionSubMenu(activeUnit, this.grid.getTile(activeUnit.x, activeUnit.z)?.terrain);
     this.ui.updateTurnTimeline(this.turnManager.predictTurnTimeline(8), activeUnit);
-    this.ui.showBanner(`${activeUnit.name.toUpperCase()}'s TURN`);
+    this.ui.showBanner(this.mode === 'versus' ? `${this.seatName(activeUnit).toUpperCase()}: ${activeUnit.name.toUpperCase()}` : `${activeUnit.name.toUpperCase()}'s TURN`);
 
     if (activeUnit.team === 'player') {
+      // Hot-seat (0.62.0): another person's unit is up, so the device changes hands first
+      if (this.mode === 'versus' && this.needsHandover(activeUnit)) return this.showHandover(activeUnit);
       SoundFX.playTurnChime();
       // One tip at a time: the hold tip (0.53.0) waits until the first-turn tip has been seen
       if (this.tutor.wants('firstTurn')) this.tip('firstTurn');
@@ -1227,7 +1267,7 @@ class TacticsGame {
 
   /** Shows a first-time tip, in story battles only (the Trials and the Workshop are for players who know). */
   private tip(id: TipId): void {
-    if (this.battleOver || this.mode === 'trials' || this.mode === 'custom' || this.workshop?.isOpen) return;
+    if (this.battleOver || this.mode === 'trials' || this.mode === 'custom' || this.mode === 'versus' || this.workshop?.isOpen) return;
     if (this.turnManager?.activeUnit?.team !== 'player' && id !== 'fallen' && id !== 'enemyCall' && id !== 'ground' && id !== 'trap') return;
     this.tutor.show(id);
   }
@@ -1743,9 +1783,10 @@ class TacticsGame {
       units: this.units,
       grid: this.grid,
       rng: this.rng,
-      rules: CAMPAIGN_RULES,
-      // An enemy's item comes out of its own pouch (0.31.0); the squad's from the inventory
-      pouchOf: (caster) => (caster.team === 'enemy' ? caster.pouch : this.inventory)
+      rules: this.mode === 'versus' ? VERSUS_RULES : CAMPAIGN_RULES,
+      // An enemy's item comes out of its own pouch (0.31.0); the squad's from the inventory; a
+      // versus player's from their seat's (0.62.0)
+      pouchOf: (caster) => (this.mode === 'versus' ? this.seatPouch(caster) : caster.team === 'enemy' ? caster.pouch : this.inventory)
     };
   }
 
@@ -1782,7 +1823,7 @@ class TacticsGame {
         this.thralls.add(r.id);
         const turns = r.statuses.find((s) => s.type === 'thrall')?.duration ?? 0;
         this.scene.spawnFloatingDamage(r.x, this.grid.getHeight(r.x, r.z) + 0.5, r.z, 'RISES!', 'miss');
-        this.ui.addLogEntry(`[NECRO] ${caster.name} raises ${r.name} as a thrall: it fights for ${caster.team === 'player' ? 'your squad' : 'the enemy'} for ${turns} of its turns.`, 'spell');
+        this.ui.addLogEntry(`[NECRO] ${caster.name} raises ${r.name} as a thrall: it fights for ${this.mode === 'versus' ? this.seatName(caster) : caster.team === 'player' ? 'your squad' : 'the enemy'} for ${turns} of its turns.`, 'spell');
       }
       if (!raised?.length) this.ui.addLogEntry(`[NECRO] There was no body for ${caster.name} to raise.`, 'system');
       this.scene.updateUnits(this.units);
@@ -1795,7 +1836,7 @@ class TacticsGame {
     if (trapsSet) {
       // A Ranger hides traps (0.49.0). The other side sees only that something was hidden
       SoundFX.playMoveStep();
-      const ours = caster.team === 'player';
+      const ours = this.scene.showTrapsOf(caster); // in versus, only the side at the device sees them (0.62.0)
       if (ours) for (const t of trapsSet) this.scene.spawnFloatingDamage(t.x, this.grid.getHeight(t.x, t.z) + 0.4, t.z, 'TRAP SET', 'heal');
       this.ui.addLogEntry(ours ? `[TRAP] ${caster.name} hides ${trapsSet.length === 1 ? `a ${ability.name.toLowerCase()}` : `${trapsSet.length} traps`}. Foes won't see ${trapsSet.length === 1 ? 'it' : 'them'}.`
         : `[TRAP] ${caster.name} hides something on the ground...`, 'spell');
@@ -1862,7 +1903,7 @@ class TacticsGame {
       this.presentResult(target, forecast, result);
       if (pushed) await this.showPush(pushed, caster, false); // thrown by the wind (0.60.0)
       if (target.isDead && target.team === 'player') this.tip('fallen');
-      if (killed && caster.team === 'player') this.kills[caster.id] = (this.kills[caster.id] || 0) + 1;
+      if (killed && (caster.team === 'player' || this.mode === 'versus')) this.kills[caster.id] = (this.kills[caster.id] || 0) + 1;
       if (result.reaction && result.reaction.type !== 'parry') {
         await wait(380);
         this.presentReaction(caster, target, result);
@@ -1955,11 +1996,11 @@ class TacticsGame {
       this.fx.steal(target);
       this.scene.spawnFloatingDamage(target.x, h, target.z, `STOLE ${item.name.toUpperCase()}`, 'heal');
       const thief = forecast.attacker;
-      if (thief.team === 'player' && !this.armory.includes(item.id)) {
+      if (thief.team === 'player' && this.mode !== 'versus' && !this.armory.includes(item.id)) {
         this.armory.push(item.id);
         this.stolenThisBattle.push(item.id);
         this.ui.addLogEntry(`[STEAL] ${thief.name} steals ${item.name} from ${target.name}! It's in your armory now.`, 'reaction');
-      } else if (thief.team === 'player') {
+      } else if (thief.team === 'player' && this.mode !== 'versus') {
         // The squad already owns one: it's fenced for half its price
         const gil = resaleValue(item);
         this.gil += gil;
@@ -2140,10 +2181,12 @@ class TacticsGame {
     // Enemies think a turn ahead except on Easy, and use their pouches; AUTO plays your units
     // carefully too but never spends the squad's supplies (0.31.0)
     const foe = enemy.team === 'enemy';
+    // A versus AI seat (0.62.0) plays carefully, from its seat's supplies, with no cap on raises
+    const versus = this.mode === 'versus';
     const plan = planTurn(enemy, this.units, this.grid, {
-      noRevive: foe && this.enemyRaises >= (this.mode === 'custom' ? ENEMY_RAISE_CAP : DIFFICULTIES[this.difficulty].raiseCap),
-      caution: foe ? enemyCaution(this.mode === 'custom' ? 'normal' : this.difficulty) : 'full',
-      pouch: foe ? enemy.pouch : undefined,
+      noRevive: foe && !versus && this.enemyRaises >= (this.mode === 'custom' ? ENEMY_RAISE_CAP : DIFFICULTIES[this.difficulty].raiseCap),
+      caution: foe && !versus ? enemyCaution(this.mode === 'custom' ? 'normal' : this.difficulty) : 'full',
+      pouch: foe ? (versus ? this.seatPouch(enemy) : enemy.pouch) : undefined,
       holdBack: !foe,
       zone: this.currentChapter.objective?.type === 'hold' ? zoneKeys(this.grid.mapData.tiles) : undefined, // a hold objective's ground (0.48.0)
       guardZone: foe // the enemy guards it rather than rushing it (0.53.0)
@@ -2207,6 +2250,11 @@ class TacticsGame {
   }
 
   private showTitle(): void {
+    if (this.mode === 'versus') {
+      this.leaveVersus();
+      // Back under the title, the campaign chapter waits again (the Workshop opens over it)
+      this.setupBattle(CAMPAIGN_CHAPTERS[this.campaignChapterId] || CAMPAIGN_CHAPTERS.chapter_1);
+    }
     this.currentMode = 'menu';
     this.ui.hideDialogue();
     this.ui.hideResultModal();
@@ -2237,7 +2285,7 @@ class TacticsGame {
 
   private bindPlatform(): void {
     const on = (id: string, fn: () => void) => document.getElementById(id)?.addEventListener('click', fn);
-    for (const id of ['title-continue', 'title-new', 'title-load', 'title-workshop', 'title-controls', 'title-fullscreen']) {
+    for (const id of ['title-continue', 'title-new', 'title-load', 'title-versus', 'title-workshop', 'title-controls', 'title-fullscreen']) {
       (document.getElementById(id) as HTMLButtonElement).disabled = false;
     }
     document.getElementById('title-new')!.textContent = 'New Game';
@@ -2259,6 +2307,7 @@ class TacticsGame {
     on('title-new', () => this.fromTitle(() => this.newGameFlow()));
     on('title-continue', () => this.fromTitle(() => this.loadGame(SaveManager.latestSlot() || 1)));
     on('title-load', () => this.fromTitle(() => this.openSlots('load', undefined, () => this.showTitle())));
+    on('title-versus', () => this.fromTitle(() => this.versusUI.open()));
     on('title-workshop', () => this.fromTitle(() => {
       // Start the campaign underneath, so closing the Workshop lands in Chapter I
       this.playChapterIntro();
@@ -2478,6 +2527,172 @@ class TacticsGame {
   }
 
   // ---------------------------------------------------------------------------
+  // Hot-seat versus (0.62.0, ADR 0067)
+  // ---------------------------------------------------------------------------
+
+  /** Sets up a match from the versus screen and starts it. Nothing here touches the squad or the save. */
+  private startVersus(setup: VersusSetup): void {
+    this.versusUI.close();
+    this.ui.hideResultModal();
+    this.mode = 'versus';
+    this.versusSetup = setup;
+    this.customScenario = null;
+    this.chainRun = null;
+    this.suspended = null;
+    this.moveUndo = null;
+    this.rng = seededRng(newSeed());
+    const mapId = pickMap(setup.mapId, this.rng);
+    this.grid = new BattleGrid(MAPS[mapId]());
+    const { units, pouches } = buildVersusUnits(setup, this.grid.mapData);
+    this.units = units;
+    this.versusPouches = pouches;
+    // With one person at the device there is nothing to hand over: it's theirs from the start
+    const people = setup.seats.flatMap((s, i) => (s.control === 'human' ? [i] : []));
+    this.handedTo = people.length === 1 ? people[0] : null;
+    this.turnManager = new TurnManager(this.units, this.grid);
+    this.currentChapter = {
+      id: 'versus', title: 'VERSUS', subtitle: this.grid.mapData.name, mapId,
+      introDialogue: [], victoryDialogue: [], enemyRoster: []
+    };
+    this.kills = {};
+    this.enemyRaises = 0;
+    this.callsShown.clear();
+    this.thralls.clear();
+    this.stolenThisBattle = [];
+    this.fencedThisBattle = 0;
+    this.jobNews = {};
+    this.battleOver = false;
+    this.ui.seatNames = setup.seats.map((s) => s.name);
+    document.body.classList.add('versus-match');
+    this.ui.setMapSelection(mapId);
+    this.scene.setCallMarkers([]);
+    this.scene.dim(0);
+    this.scene.loadMap(this.grid);
+    this.scene.updateUnits(this.units);
+    this.applyAtmosphereForMap();
+    this.ui.updateTurnTimeline(this.turnManager.predictTurnTimeline(8), null);
+    const lead = this.units[0];
+    this.ui.updateUnitCard(lead, this.grid.getHeight(lead.x, lead.z));
+    this.startBattle();
+  }
+
+  /** Back from a match to the campaign's world (the title, a load, a new game). */
+  private leaveVersus(): void {
+    if (this.mode !== 'versus') return;
+    this.mode = 'campaign';
+    this.versusSetup = null;
+    this.versusPouches = [];
+    this.handedTo = null;
+    this.ui.seatNames = [];
+    document.body.classList.remove('versus-match');
+  }
+
+  /** A versus unit's seat's supplies. */
+  private seatPouch(u: Unit | null | undefined): Record<string, number> {
+    return this.versusPouches[u?.seat ?? 0] || {};
+  }
+
+  private seatName(u: Unit): string {
+    return (u.seat !== undefined && this.versusSetup?.seats[u.seat]?.name) || (u.team === 'player' ? 'Your squad' : 'The enemy');
+  }
+
+  /** How the log names a unit's side. */
+  private sideLabel(u: Unit): string {
+    return this.mode === 'versus' ? this.seatName(u) : u.team.toUpperCase();
+  }
+
+  /** The side whose hidden traps the screen shows: the person holding the device. */
+  private viewerSide(): string | null {
+    if (this.handedTo === null) return null;
+    const u = this.units.find((x) => x.seat === this.handedTo && !x.thrall);
+    return u ? allianceOf(u) : null;
+  }
+
+  /** True when a person's unit is up and the device is with another person. */
+  private needsHandover(u: Unit): boolean {
+    return u.seat !== undefined && u.seat !== this.handedTo;
+  }
+
+  /** "Pass the device": a screen over the board until the next person is ready. */
+  private showHandover(u: Unit): void {
+    const seat = u.seat!;
+    const name = this.seatName(u);
+    this.currentMode = 'busy';
+    this.handedTo = null; // nobody's traps show while the device changes hands
+    this.scene.updateUnits(this.units);
+    SoundFX.playMenuBlip();
+    this.ui.showResultModal({
+      title: `${name.toUpperCase()}'S TURN`,
+      subtitle: `Pass the device to ${name}. ${u.name} is up.`,
+      bodyHtml: `<p class="vs-handover" style="--seat:${SEAT_CSS[seat]}"><span class="vs-chip" aria-hidden="true"></span>${esc(name)}</p>`,
+      buttons: [{
+        label: 'Ready', primary: true, onClick: () => {
+          if (this.battleOver || this.turnManager.activeUnit !== u) return;
+          this.handedTo = seat;
+          this.scene.updateUnits(this.units);
+          this.currentMode = 'idle';
+          SoundFX.playTurnChime();
+          this.recenter();
+        }
+      }]
+    });
+  }
+
+  /** A match's end: seats whose leader fell leave, then the last side standing wins. */
+  private checkVersusStatus(): boolean {
+    const v = this.versusSetup;
+    if (!v) return false;
+    for (const seat of retireLeaderless(this.units, v.victory)) {
+      const name = v.seats[seat]?.name || `Player ${seat + 1}`;
+      this.ui.addLogEntry(`[VERSUS] ${name}'s leader has fallen: ${name}'s team leaves the field.`, 'defeat');
+      this.ui.showBanner(`${name.toUpperCase()} IS OUT`);
+      this.scene.updateUnits(this.units);
+      this.updateTimeline();
+    }
+    const o = versusOutcome(this.units);
+    if (!o) return false;
+    this.updateTimeline();
+    this.battleOver = true;
+    this.currentMode = 'menu';
+    this.ui.toggleSubMenu(false);
+    this.tutor.hide();
+    this.moveUndo = null;
+    Music.playTrack('victory');
+    SoundFX.playVictoryFanfare();
+    const names = o.seats.map((i) => v.seats[i].name);
+    const title = !o.winner ? 'DRAW' : names.length === 1 ? `${names[0]} wins!` : `${names.join(' & ')} win!`;
+    this.ui.showBanner(title.toUpperCase());
+    this.ui.addLogEntry(`=== ${title} ===`, 'system');
+    later(() => this.showVersusEnd(o), 1500);
+    return true;
+  }
+
+  /** The match summary: who won, who is left, who felled whom; rematch or change the setup. */
+  private showVersusEnd(o: VersusOutcome): void {
+    const v = this.versusSetup;
+    if (!v) return;
+    const names = o.seats.map((i) => v.seats[i].name);
+    const rows = v.seats.map((s, i) => {
+      const mine = this.units.filter((u) => u.seat === i);
+      const standing = mine.filter((u) => !u.isDead).length;
+      const kos = mine.reduce((t, u) => t + (this.kills[u.id] || 0), 0);
+      const won = o.seats.includes(i);
+      return `<tr class="${won ? 'vs-won' : ''}" style="--seat:${SEAT_CSS[i]}"><td><span class="vs-chip" aria-hidden="true"></span>${esc(s.name)}${won ? ' ★' : ''}</td><td>${standing} / ${mine.length}</td><td>${kos}</td></tr>`;
+    }).join('');
+    this.currentMode = 'menu';
+    this.ui.showResultModal({
+      title: !o.winner ? 'DRAW' : names.length === 1 ? `${names[0].toUpperCase()} WINS` : `${names.join(' & ').toUpperCase()} WIN`,
+      subtitle: `${this.grid.mapData.name}, round ${this.round}.`,
+      bodyHtml: `<table class="vs-summary"><thead><tr><th scope="col">Player</th><th scope="col">Standing</th><th scope="col">KOs</th></tr></thead><tbody>${rows}</tbody></table>`,
+      buttons: [
+        { label: 'Rematch', primary: true, onClick: () => this.startVersus(structuredClone(v)) },
+        { label: 'Change setup', onClick: () => { this.currentMode = 'menu'; this.versusUI.open(); } },
+        { label: 'Title screen', onClick: () => this.showTitle() }
+      ]
+    });
+  }
+
+  // ---------------------------------------------------------------------------
   // Victory, defeat, spoils, epilogue, Trials
   // ---------------------------------------------------------------------------
 
@@ -2535,6 +2750,7 @@ class TacticsGame {
   private checkBattleStatus(): boolean {
     if (this.battleOver) return true;
     this.noteCrumbles();
+    if (this.mode === 'versus') return this.checkVersusStatus();
     // Who has won is decided in core/Battle.ts (0.44.0): a tamed beast can't win alone, a fallen
     // boss sends the rest fleeing, holding out wins a survive battle
     const outcome = battleOutcome(this.units, this.currentChapter.objective, this.round, 'player', this.held);
@@ -2807,6 +3023,7 @@ class TacticsGame {
   }
 
   private startNewGame(difficulty: Difficulty = this.difficulty, slot = this.saveSlot): void {
+    this.leaveVersus();
     this.difficulty = difficulty;
     this.saveSlot = slot;
     this.labelDifficulty();
