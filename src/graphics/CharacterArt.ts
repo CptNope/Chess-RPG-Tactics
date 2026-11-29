@@ -194,6 +194,9 @@ function lookFor(job: string, enemy: boolean): Look {
     case 'necromancer':
       // Violet-black robes with bone trim, a deep hood, a staff (0.52.0)
       return { ...base, body: 'robe', weapon: 'staff', hair: '#1c1917', main: e ? '#2a0f14' : '#241a33', sub: e ? '#5c1a1a' : '#4c1d95', trim: '#e7e5e4', cape: e ? '#1a0a0c' : '#160f20' };
+    case 'aeromancer':
+      // Sky-blue robes with white trim, a feathered circlet on wind-swept pale hair, a staff (0.60.0)
+      return { ...base, body: 'robe', weapon: 'staff', hair: e ? '#cbd5e1' : '#e2e8f0', main: e ? '#1e3a5f' : '#7dd3fc', sub: e ? '#0f2740' : '#0369a1', trim: '#f8fafc', cape: e ? '#172554' : '#38bdf8' };
     case 'sapper':
       // Soot-brown leathers with an amber tool belt, an iron kettle hat with goggles, a mattock (0.54.0)
       return { ...base, weapon: 'mattock', hair: '#4a3020', main: e ? '#5a2418' : '#6b5638', sub: e ? '#33140c' : '#3f3a2c', trim: '#d97706', pants: e ? '#2e1a14' : '#4a3f2e', boots: '#241a12', metal: e ? '#4b3f3f' : '#5b6170' };
@@ -277,6 +280,21 @@ function headFront(p: Painter, job: string, L: Look, hy: number, pose: Pose, bac
         p.r(x + 1, hy + 3, 10, 1, L.trim);
       }
       p.tri(x + 4, hy - 2, x + 8, hy - 2, x + 6, hy - 6, hood); // the hood's peak
+      break;
+    }
+    case 'aeromancer': {
+      // Wind-swept hair streaming to one side, a silver circlet with a white feather at each temple (0.60.0)
+      p.r(x, hy - 1, 12, 3, L.hair);
+      p.r(x + 10, hy - 2, 5, 2, L.hair); p.r(x + 13, hy - 3, 3, 1, shade(L.hair, -0.1));
+      p.r(x + 12, hy + 1, 3, 2, shade(L.hair, -0.08));
+      if (!back) {
+        p.r(x + 1, hy + 1, 10, 1, '#cbd5e1');
+        p.px(x + 6, hy + 1, '#38bdf8');
+      } else {
+        p.r(x, hy + 1, 12, 5, L.hair);
+      }
+      p.r(x - 2, hy - 2, 2, 4, L.trim); p.px(x - 3, hy - 3, L.trim);
+      p.r(x + 12, hy - 4, 2, 4, L.trim); p.px(x + 14, hy - 5, L.trim);
       break;
     }
     case 'sapper': {
@@ -895,6 +913,13 @@ function drawSide(p: Painter, job: string, L: Look, pose: Pose): void {
       p.r(hx + 6, hy + 9, 7, 3, L.main);
       break;
     }
+    case 'aeromancer': {
+      p.r(hx, hy - 1, 12, 3, L.hair);
+      p.r(hx - 4, hy, 5, 2, L.hair); p.r(hx - 6, hy + 1, 3, 1, shade(L.hair, -0.1));
+      p.r(hx + 2, hy + 1, 9, 1, '#cbd5e1');
+      p.r(hx + 9, hy - 3, 2, 4, L.trim); p.px(hx + 10, hy - 4, L.trim);
+      break;
+    }
     case 'sapper': {
       const m = L.metal ?? '#5b6170';
       p.b(hx + 1, hy - 3, 11, 5, m);
@@ -1288,6 +1313,17 @@ function drawPortrait(id: string): HTMLCanvasElement {
         p.r(hx - 4, hy + 8, 7, 26, hood); p.r(hx + 25, hy + 8, 7, 26, hood);
         p.r(hx + 2, hy + 6, 24, 2, L.trim);
         p.r(hx + 11, hy + 3, 6, 6, L.trim); p.r(hx + 12, hy + 5, 1, 1, '#1c1917'); p.r(hx + 15, hy + 5, 1, 1, '#1c1917'); p.r(hx + 13, hy + 7, 2, 1, '#1c1917');
+        break;
+      }
+      case 'aeromancer': {
+        // Pale hair blown back and to the side, a silver circlet with a sky-blue gem, white feathers
+        p.r(hx + 2, hy - 8, 24, 8, L.hair);
+        p.r(hx + 22, hy - 10, 12, 5, L.hair); p.r(hx + 30, hy - 12, 6, 3, shade(L.hair, -0.1));
+        p.r(hx + 24, hy - 4, 8, 10, shade(L.hair, -0.06));
+        p.r(hx + 2, hy - 2, 24, 2, '#cbd5e1');
+        p.r(hx + 12, hy - 3, 4, 4, '#38bdf8'); p.px(hx + 13, hy - 3, '#e0f2fe');
+        p.r(hx - 2, hy - 8, 3, 10, L.trim); p.r(hx - 4, hy - 10, 2, 4, L.trim);
+        p.r(hx + 27, hy - 14, 3, 10, L.trim); p.r(hx + 29, hy - 16, 2, 4, L.trim);
         break;
       }
       case 'sapper': {

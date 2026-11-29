@@ -3,6 +3,7 @@ import { groundFrom, hazardFor } from './Hazards';
 import { bodies, canRaise, worksOnBodies } from './Necromancy';
 import { setTraps, trapAt, trapEffect, trapLimit, TRAP_STATUS } from './Traps';
 import { canBuildAt, canShape } from './Earthworks';
+import { canBePushed, directionAway, push, pushTiles } from './Knockback';
 import { Ability, FacingDirection, Unit } from './types';
 import { isAlly, isFoe } from './Sides';
 import { BattleGrid } from './Grid';
@@ -367,6 +368,44 @@ export function scoreWorks(caster: Unit, ability: Ability, x: number, z: number,
   return Math.min(24, score);
 }
 
+/**
+ * What the wind moving `v` is worth to `caster` (0.60.0), previewed without moving anyone.
+ * - A foe: the wall, unit or fall damage (a sure kill counts more), a trap or burning ground where
+ *   it lands, being knocked off a hold zone; less when it slams into the caster's own side.
+ * - An ally (Draft): the danger it leaves behind, read from `threatAt` (most when it was about to
+ *   fall and won't now), less any fall. Asking for more danger first cut the rescues that carried
+ *   II-B (57% → 17% in the sim), so any danger counts.
+ * `standAt` is where the caster will stand when the wind blows.
+ */
+export function windWorth(caster: Unit, ability: Ability, v: Unit, aim: { x: number; z: number }, units: Unit[], grid: BattleGrid, standAt: { x: number; z: number }, zone?: ReadonlySet<string>, threatAt?: (x: number, z: number) => number): number {
+  if (!ability.knockback || !canBePushed(v) || v === caster) return 0;
+  const dir = ability.knockback < 0
+    ? directionAway(v.x, v.z, standAt.x, standAt.z)
+    : ability.aoe > 0 && (v.x !== aim.x || v.z !== aim.z) ? directionAway(aim.x, aim.z, v.x, v.z) : directionAway(standAt.x, standAt.z, v.x, v.z);
+  if (!dir) return 0;
+  const [cx, cz] = [caster.x, caster.z];
+  caster.x = standAt.x; caster.z = standAt.z;
+  const r = push({ getTile: (x, z) => grid.getTile(x, z), units, attackPowerOf: (u) => JobSystem.getAttackPower(u), applyStatus: () => false }, v, dir, pushTiles(caster, ability.knockback), ability.knockback < 0, true);
+  caster.x = cx; caster.z = cz;
+  if (!r) return 0;
+  const lands = grid.getTile(r.to.x, r.to.z);
+  if (isFoe(v, caster)) {
+    let w = (r.damage / v.maxHp) * 80 + (r.damage >= v.currentHp ? 40 : 0);
+    const other = r.hit?.unit;
+    if (other && r.hit?.otherDamage) w += (isFoe(other, caster) ? 1 : -1) * (r.hit.otherDamage / other.maxHp) * 80;
+    if (r.trap) w += 20;
+    if (lands?.hazard === 'embers' || lands?.hazard === 'miasma') w += 8;
+    if (lands?.hazard === 'spring') w -= 8;
+    if (zone?.has(`${r.from.x},${r.from.z}`) && !zone.has(`${r.to.x},${r.to.z}`)) w += 10;
+    return w;
+  }
+  if (!threatAt) return 0;
+  if (v.currentHp >= v.maxHp * 0.6) return 0; // a healthy ally stays in the fight
+  const before = threatAt(v.x, v.z), after = threatAt(r.to.x, r.to.z);
+  if (before < v.currentHp * 0.5) return 0;
+  return (Math.max(0, before - after) / v.maxHp) * 60 + (before >= v.currentHp && after < v.currentHp ? 25 : 0) - (r.damage / v.maxHp) * 80;
+}
+
 export function scoreTrap(caster: Unit, ability: Ability, x: number, z: number, units: Unit[], grid: BattleGrid): number {
   const free = (tx: number, tz: number) => !!grid.getTile(tx, tz)?.walkable && !units.some((u) => !u.isDead && u.x === tx && u.z === tz) && !trapAt(units, tx, tz);
   const tiles: { x: number; z: number }[] = [];
@@ -473,6 +512,7 @@ export function planTurn(unit: Unit, units: Unit[], grid: BattleGrid, opts: Plan
    * nobody a third of the time).
    */
   const reachCache = new Map<string, { x: number; z: number }[]>();
+  const threatCache = new Map<string, (x: number, z: number) => number>(); // allies' danger, for Draft (0.60.0)
   const stayChance = (v: Unit, ax: number, az: number, aoe: number): number => {
     if (v.statuses.some((st) => st.type === 'sleep' || st.type === 'immobilize')) return 1;
     let reach = reachCache.get(v.id);
@@ -576,6 +616,26 @@ export function planTurn(unit: Unit, units: Unit[], grid: BattleGrid, opts: Plan
           continue;
         }
 
+        // Draft (0.60.0): pull a foe into trouble, or an ally out of it
+        if (ability.knockback && ability.power <= 0) {
+          for (const v of units) {
+            if (v.isDead || v === unit || !canBePushed(v)) continue;
+            if (!grid.canTarget(tile.x, tile.z, v.x, v.z, ability.range, ability.heightTolerance, false)) continue;
+            let allyThreat: ((x: number, z: number) => number) | undefined;
+            if (isAlly(v, unit)) {
+              allyThreat = threatCache.get(v.id);
+              if (!allyThreat) threatCache.set(v.id, (allyThreat = threatMap(v, units, grid)));
+            }
+            let score = windWorth(unit, ability, v, v, units, grid, tile, opts.zone, allyThreat);
+            if (score <= 8) continue;
+            if (threat) score -= risk(tile.x, tile.z, unit.currentHp);
+            if (holding) score -= 12;
+            score += posScore - ability.mpCost * 0.15;
+            if (!best || score > best.score) best = { moveTo: { ...tile }, ability, targetTile: { x: v.x, z: v.z }, facing: faceTowards(tile.x, tile.z, v.x, v.z), score };
+          }
+          continue;
+        }
+
         // A Sapper's barricade or raised earth (0.54.0) goes on ground within reach: try each tile
         if (ability.earthwork && ability.power <= 0) {
           for (let dz = -ability.range; dz <= ability.range; dz++) for (let dx = -ability.range; dx <= ability.range; dx++) {
@@ -661,7 +721,9 @@ export function planTurn(unit: Unit, units: Unit[], grid: BattleGrid, opts: Plan
           let score = (ability.charge && ability.power > 0
             ? victims.reduce((t, v) => t + scoreAbility(unit, ability, [v], grid, { x: ax, z: az }, units, kills) * (isFoe(v, unit) ? stayChance(v, ax, az, ability.aoe) : 1), 0)
             : scoreAbility(unit, ability, victims, grid, { x: ax, z: az }, units, kills)) + groundWorth(unit, ability, isCentered(ability) ? tile.x : ax, isCentered(ability) ? tile.z : az, units, grid)
-            + (raise && fallen.length ? scoreAbility(unit, raise, fallen, grid, { x: ax, z: az }, units) : 0);
+            + (raise && fallen.length ? scoreAbility(unit, raise, fallen, grid, { x: ax, z: az }, units) : 0)
+            // A gust that lands throws its target (0.60.0): most of what that's worth
+            + (ability.knockback ? victims.reduce((t, v) => t + windWorth(unit, ability, v, { x: ax, z: az }, units, grid, tile, opts.zone) * 0.8, 0) : 0);
           if (score <= 0) continue;
           // Items are few: keep them for when they matter
           if (ability.item) score -= 6;

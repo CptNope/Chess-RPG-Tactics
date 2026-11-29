@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.60.0] - 2026-11-29
+
+### Added
+- **The Aeromancer**, a new advanced job (Black Mage Lv 3 and Time Weaver Lv 2; 26 jobs) who commands the wind:
+  - **Gust:** throws a foe 2 tiles back.
+  - **Draft:** pulls anyone 2 tiles toward you: an ally out of danger, or a foe off a ledge. It can't miss.
+  - **Cyclone:** blasts everyone around a point outward.
+  - **Downburst:** a heavy single blow.
+  - **Wind Ward** (reaction): Haste when hit from afar.
+  - **Gale Force** (support): throws and pulls go farther.
+  - Signature: **Tempest**, a whole storm.
+- **Knockback:** a unit thrown into a wall or another unit gets hurt (and so does the one it hits). A drop of more than 2 steps hurts more. Wherever it lands, embers, poison gas or a hidden trap do their work. Bosses hold their ground.
+- An Ash Wind Caller can join the zealots at Cinder Spring, and Aeromancers can be recruited. There's a first-time tip the first time the wind throws someone.
+
+### Developer
+- `Knockback.ts` (`push`, with a dry run for the AI); `Ability.knockback`; `ActionStart.pulled` and `ActionHit.pushed`; `windWorth` in the AI. ADR 0065.
+- 6 new tests (399 total).
+
 ## [0.59.0] - 2026-11-28
 
 ### Changed

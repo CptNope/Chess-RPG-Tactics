@@ -8,7 +8,7 @@ Every number here is read straight from the game data, so it always matches what
 
 ## Jobs
 
-25 jobs. Stat multipliers scale a unit's base stats while it holds that job (base HP = 120 + 18 × level).
+26 jobs. Stat multipliers scale a unit's base stats while it holds that job (base HP = 120 + 18 × level).
 
 | Job | Role | Move | Jump | HP | MP | ATK | MAG | SPD | Abilities |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -35,16 +35,17 @@ Every number here is read straight from the game data, so it always matches what
 | **Dark Knight** `dark_knight` | Bruiser | 3 | 2 | 1.15× | 0.60× | 1.20× | 0.85× | 0.95× | 7 |
 | **Shaman** `shaman` | Warden | 3 | 2 | 0.95× | 1.15× | 0.80× | 1.10× | 1.00× | 7 |
 | **Ranger** `ranger` | Trapper | 4 | 3 | 1.00× | 0.80× | 1.15× | 0.70× | 1.10× | 7 |
+| **Aeromancer** `aeromancer` | Aeromancer | 4 | 3 | 0.90× | 1.15× | 0.60× | 1.10× | 1.10× | 6 |
 | **Sapper** `sapper` | Sapper | 4 | 3 | 1.10× | 0.80× | 1.05× | 0.70× | 0.95× | 6 |
 | **Necromancer** `necromancer` | Necromancer | 3 | 2 | 0.90× | 1.25× | 0.60× | 1.20× | 0.95× | 6 |
 
 ```mermaid
 xychart-beta
   title "Job stat multipliers (ATK vs MAG)"
-  x-axis ["Squire", "Knight", "Archer", "Black Mage", "White Mage", "Dragoon", "Ninja", "Geomancer", "Time Weaver", "Chemist", "Monk", "Thief", "Summoner", "Oracle", "Paladin", "Spellblade", "Bard", "Dancer", "Beast Tamer", "Gunner", "Dark Knight", "Shaman", "Ranger", "Sapper", "Necromancer"]
+  x-axis ["Squire", "Knight", "Archer", "Black Mage", "White Mage", "Dragoon", "Ninja", "Geomancer", "Time Weaver", "Chemist", "Monk", "Thief", "Summoner", "Oracle", "Paladin", "Spellblade", "Bard", "Dancer", "Beast Tamer", "Gunner", "Dark Knight", "Shaman", "Ranger", "Aeromancer", "Sapper", "Necromancer"]
   y-axis "Multiplier" 0.6 --> 1.5
-  bar [1, 1.25, 1.1, 0.7, 0.7, 1.3, 1.2, 1.05, 0.7, 0.95, 1.2, 1, 0.6, 0.7, 1.15, 1.1, 0.8, 1, 1.05, 1.1, 1.2, 0.8, 1.15, 1.05, 0.6]
-  line [0.8, 0.7, 0.8, 1.35, 1.25, 0.8, 0.9, 1.15, 1.25, 0.8, 0.6, 0.7, 1.3, 1.2, 0.95, 1.1, 1.05, 0.85, 0.8, 0.7, 0.85, 1.1, 0.7, 0.7, 1.2]
+  bar [1, 1.25, 1.1, 0.7, 0.7, 1.3, 1.2, 1.05, 0.7, 0.95, 1.2, 1, 0.6, 0.7, 1.15, 1.1, 0.8, 1, 1.05, 1.1, 1.2, 0.8, 1.15, 0.6, 1.05, 0.6]
+  line [0.8, 0.7, 0.8, 1.35, 1.25, 0.8, 0.9, 1.15, 1.25, 0.8, 0.6, 0.7, 1.3, 1.2, 0.95, 1.1, 1.05, 0.85, 0.8, 0.7, 0.85, 1.1, 0.7, 1.1, 0.7, 1.2]
 ```
 
 *Bars = ATK multiplier, line = MAG multiplier.*
@@ -82,6 +83,7 @@ A job levels up with the lifetime JP a unit earns in it (spending JP never lower
 | **Dark Knight** | Knight Lv 3 + Black Mage Lv 2 |
 | **Shaman** | White Mage Lv 3 + Geomancer Lv 2 |
 | **Ranger** | Archer Lv 3 + Thief Lv 2 |
+| **Aeromancer** | Black Mage Lv 3 + Time Weaver Lv 2 |
 | **Sapper** | Chemist Lv 3 + Geomancer Lv 2 |
 | **Necromancer** | Black Mage Lv 3 + Oracle Lv 2 |
 
@@ -116,6 +118,7 @@ Each job uses its own weapon types (0.30.0). Shields, heavy armor and helms, and
 | **Dark Knight** | Swords, Spears · Heavy armor & helms |
 | **Shaman** | Staves & rods · Robes |
 | **Ranger** | Bows, Daggers |
+| **Aeromancer** | Staves & rods · Robes |
 | **Sapper** | Swords, Daggers · Heavy armor & helms |
 | **Necromancer** | Staves & rods · Robes |
 
@@ -148,18 +151,19 @@ A permanent bonus for sticking with a job. A unit earns the first amount at job 
 | **Dark Knight** | +12 HP | +30 HP | **Eclipse** `sig_eclipse` | Tears a hole in the light, up to 4 tiles away: heavy dark damage (ATK) to every foe within 2 tiles of the aim, and the knight drinks back a quarter of it. Costs no HP. | range 4, area 2 |
 | **Shaman** | +8 MP | +20 MP | **Ancestral Totem** `sig_ancestral_totem` | Calls the ancestors into a great totem for 3 turns: allies within 3 tiles recover 8% of max HP and gain Protect, foes are Slowed, when it is planted and at the start of their turns. | range 3, area 3 |
 | **Ranger** | +1 ATK | +2 ATK | **Killing Field** `sig_killing_field` | Seeds the ground with spikes: hides a Spike Trap on every free tile within 1 of the aimed one, past the usual limit. | range 4, area 1 |
+| **Aeromancer** | +1 Speed | +2 Speed | **Tempest** `sig_tempest` | A storm up to 3 away: damage (MAG) to every foe within 2 of it, each thrown 2 tiles outward. | range 3, area 2 |
 | **Sapper** | +10 HP | +25 HP | **Siege Works** `sig_siege_works` | Raises the ground a step on every walkable tile within 1 of the aimed one: a hill for your squad, built in a moment. | range 3, area 1 |
 | **Necromancer** | +1 MAG | +3 MAG | **Army of the Dead** `sig_army_of_the_dead` | Raises every fallen foe within 2 of the aimed tile as a thrall. | range 4, area 2 |
 
 ## Abilities
 
-154 learnable abilities: 99 actions, 25 reactions, 21 supports, 9 movement. Every unit also has **Attack** (range 1, power 1; spears and bows extend its range).
+160 learnable abilities: 103 actions, 26 reactions, 22 supports, 9 movement. Every unit also has **Attack** (range 1, power 1; spears and bows extend its range).
 
 ```mermaid
 pie showData title Abilities by slot type
-  "Action" : 99
-  "Reaction" : 25
-  "Support" : 21
+  "Action" : 103
+  "Reaction" : 26
+  "Support" : 22
   "Movement" : 9
 ```
 
@@ -466,6 +470,19 @@ pie showData title Abilities by slot type
 | **Ambush** `rg_ambush` | Reaction | 240 | — | — | — | — | — | — | — | When a foe springs one of your traps within reach of your weapon, you strike it at once. |
 | **Trapsmith** `rg_trapsmith` | Support | 260 | — | — | — | — | — | — | — | You can keep 5 traps hidden at once instead of 3. |
 
+### Aeromancer
+
+*An advanced job. Commands the wind: throws foes into walls, off ledges and onto burning ground, pulls allies out of danger, and scatters a crowd.*
+
+| Ability | Slot | JP | Cost | Range | Height | Area | Power | Element | Effect | Description |
+| :--- | :--- | ---: | ---: | :---: | :---: | :---: | :---: | :--- | :--- | :--- |
+| **Gust** `ae_gust` | Action | 60 | 4 | 4 | 4 | — | 0.8 | physical | — | A blast of wind up to 4 away: light damage (MAG), and the target is thrown 2 tiles back. Into a wall or another unit, it hurts; off a ledge, it hurts more. |
+| **Draft** `ae_draft` | Action | 120 | 8 | 4 | 4 | — | — | physical | — | Pulls anyone up to 4 away 2 tiles toward you, friend or foe: out of danger, off high ground, or into reach. It can't miss; bosses hold their ground. |
+| **Cyclone** `ae_cyclone` | Action | 180 | 14 | 4 | 4 | 1 | 0.7 | physical | — | A whirlwind up to 4 away: damage (MAG) to every foe within 1 of it, each thrown a tile outward. |
+| **Downburst** `ae_downburst` | Action | 240 | 18 | 4 | 4 | — | 1.45 | physical | — | A column of wind slams down on one foe up to 4 away: heavy damage (MAG). |
+| **Wind Ward** `ae_wind_ward` | Reaction | 220 | — | — | — | — | — | — | — | When a blow from 3 or more tiles away lands, the wind lifts you: Haste, if you don't have it. |
+| **Gale Force** `ae_gale_force` | Support | 260 | — | — | — | — | — | — | — | Your winds throw and pull 1 tile farther. |
+
 ### Sapper
 
 *An advanced job. Reshapes the battlefield: barricades that block the way, earth raised for high ground or dug out from under a foe, and charges that blast walls down.*
@@ -670,9 +687,9 @@ The Geomancer's **Elemental** becomes a different spell depending on the caster'
 | **Platinum Blade** `platinum_blade` | sword | 1 | ATTACK +9, HP +15 | — | 350 | Choose "Storm the fortress inner sanctum for the final confrontation!" · Trials drop | Squire, Knight, Geomancer, Paladin, Spellblade, Dark Knight, Sapper |
 | **Holy Dragon Lance** `dragon_lance` | spear | 2 | ATTACK +8, JUMP +1 | — | 400 | Starting gear | Knight, Dragoon, Dark Knight |
 | **Longbow of the Gale** `hunting_bow` | bow | 5 | ATTACK +6 | — | 250 | Starting gear | Archer, Bard, Beast Tamer, Ranger |
-| **Chrono Scepter** `chrono_rod` | staff | 1 | ATTACK +3, MAGIC +7, MP +20 | — | 300 | Starting gear | Black Mage, White Mage, Geomancer, Time Weaver, Chemist, Summoner, Oracle, Bard, Shaman, Necromancer |
+| **Chrono Scepter** `chrono_rod` | staff | 1 | ATTACK +3, MAGIC +7, MP +20 | — | 300 | Starting gear | Black Mage, White Mage, Geomancer, Time Weaver, Chemist, Summoner, Oracle, Bard, Shaman, Necromancer, Aeromancer |
 | **Twin Shadow Daggers** `assassin_daggers` | dagger | 1 | ATTACK +7, SPEED +1, EVASION +10 | — | 320 | Choose "Pursue the fleeing sorcerer into the Gloomy Mire! The harder road: bog, poison, and lights that put you to sleep." · Trials drop | Squire, Archer, Ninja, Chemist, Thief, Spellblade, Dancer, Beast Tamer, Gunner, Ranger, Sapper |
-| **Gaia Staff** `gaia_staff` | staff | 1 | MAGIC +5, ATTACK +3, HP +10 | — | 300 | Win CHAPTER II-A · Trials drop | Black Mage, White Mage, Geomancer, Time Weaver, Chemist, Summoner, Oracle, Bard, Shaman, Necromancer |
+| **Gaia Staff** `gaia_staff` | staff | 1 | MAGIC +5, ATTACK +3, HP +10 | — | 300 | Win CHAPTER II-A · Trials drop | Black Mage, White Mage, Geomancer, Time Weaver, Chemist, Summoner, Oracle, Bard, Shaman, Necromancer, Aeromancer |
 | **Windslayer Bow** `sniper_bow` | bow | 6 | ATTACK +7, SPEED +1 | — | 420 | Choose "Ascend to the Zodiac Summit for the final battle!" · Trials drop | Archer, Bard, Beast Tamer, Ranger |
 | **Zodiac Blade** `zodiac_blade` | sword | 1 | ATTACK +13, MAGIC +4, SPEED +1 | — | 900 | Win CHAPTER III | Squire, Knight, Geomancer, Paladin, Spellblade, Dark Knight, Sapper |
 | **Iron Knuckles** `iron_knuckles` | knuckles | 1 | ATTACK +5 | — | 120 | Starting gear | Monk, Thief |
@@ -686,10 +703,10 @@ The Geomancer's **Elemental** becomes a different spell depending on the caster'
 | **Long Musket** `long_musket` | gun | 6 | ATTACK +10, SPEED -1 | — | 540 | Starting gear of a job | Gunner |
 | **Thunderlock Rifle** `thunderlock` | gun | 6 | ATTACK +13, SPEED +1 | — | 880 | Starting gear of a job | Gunner |
 | **Siege Crossbow** `siege_crossbow` | bow | 4 | ATTACK +11, SPEED -1 | — | 480 | Trials drop | Archer, Bard, Beast Tamer, Ranger |
-| **Flame Rod** `flame_rod` | staff | 1 | ATTACK +2, MAGIC +6 | fire +25% | 380 | Win CHAPTER I · Trials drop | Black Mage, White Mage, Geomancer, Time Weaver, Chemist, Summoner, Oracle, Bard, Shaman, Necromancer |
-| **Frost Rod** `frost_rod` | staff | 1 | ATTACK +2, MAGIC +6 | ice +25% | 380 | Trials drop | Black Mage, White Mage, Geomancer, Time Weaver, Chemist, Summoner, Oracle, Bard, Shaman, Necromancer |
-| **Storm Rod** `storm_rod` | staff | 1 | ATTACK +2, MAGIC +6 | lightning +25% | 380 | Trials drop | Black Mage, White Mage, Geomancer, Time Weaver, Chemist, Summoner, Oracle, Bard, Shaman, Necromancer |
-| **Sage's Staff** `sage_staff` | staff | 1 | MAGIC +9, MP +30 | guards silence | 560 | Trials drop | Black Mage, White Mage, Geomancer, Time Weaver, Chemist, Summoner, Oracle, Bard, Shaman, Necromancer |
+| **Flame Rod** `flame_rod` | staff | 1 | ATTACK +2, MAGIC +6 | fire +25% | 380 | Win CHAPTER I · Trials drop | Black Mage, White Mage, Geomancer, Time Weaver, Chemist, Summoner, Oracle, Bard, Shaman, Necromancer, Aeromancer |
+| **Frost Rod** `frost_rod` | staff | 1 | ATTACK +2, MAGIC +6 | ice +25% | 380 | Trials drop | Black Mage, White Mage, Geomancer, Time Weaver, Chemist, Summoner, Oracle, Bard, Shaman, Necromancer, Aeromancer |
+| **Storm Rod** `storm_rod` | staff | 1 | ATTACK +2, MAGIC +6 | lightning +25% | 380 | Trials drop | Black Mage, White Mage, Geomancer, Time Weaver, Chemist, Summoner, Oracle, Bard, Shaman, Necromancer, Aeromancer |
+| **Sage's Staff** `sage_staff` | staff | 1 | MAGIC +9, MP +30 | guards silence | 560 | Trials drop | Black Mage, White Mage, Geomancer, Time Weaver, Chemist, Summoner, Oracle, Bard, Shaman, Necromancer, Aeromancer |
 | **Saltglass Blade** `saltglass_blade` | sword | 1 | ATTACK +12, MAGIC +4, SPEED +1 | ice +25% | 820 | Win CHAPTER VII | Squire, Knight, Geomancer, Paladin, Spellblade, Dark Knight, Sapper |
 | **Runeblade** `runeblade` | sword | 1 | ATTACK +8, MAGIC +6, MP +15 | — | 560 | Win CHAPTER V · Trials drop | Squire, Knight, Geomancer, Paladin, Spellblade, Dark Knight, Sapper |
 | **Starsteel Pike** `starsteel_pike` | spear | 2 | ATTACK +12, JUMP +1 | — | 780 | Wenna the Pedlar only | Knight, Dragoon, Dark Knight |
@@ -726,12 +743,12 @@ The Geomancer's **Elemental** becomes a different spell depending on the caster'
 | :--- | :--- | :--- | :--- | ---: | :--- | :--- |
 | **Reinforced Hauberk** `chainmail` | heavy | HP +50 | — | 180 | Starting gear | Squire, Knight, Dragoon, Geomancer, Paladin, Dark Knight, Sapper |
 | **Platinum Plate Mail** `platinum_armor` | heavy | HP +90, SPEED -1 | — | 450 | Choose "Rush to reinforce the garrison at Night Battlement!" · Trials drop | Squire, Knight, Dragoon, Geomancer, Paladin, Dark Knight, Sapper |
-| **Astral Silk Robe** `silk_robe` | robe | HP +30, MP +45, MAGIC +5 | — | 260 | Starting gear | Black Mage, White Mage, Geomancer, Time Weaver, Summoner, Oracle, Spellblade, Bard, Shaman, Necromancer |
+| **Astral Silk Robe** `silk_robe` | robe | HP +30, MP +45, MAGIC +5 | — | 260 | Starting gear | Black Mage, White Mage, Geomancer, Time Weaver, Summoner, Oracle, Spellblade, Bard, Shaman, Necromancer, Aeromancer |
 | **Nightwalker Tunic** `shinobi_garb` | light | HP +35, SPEED +1, EVASION +12 | — | 300 | Starting gear | Anyone |
 | **Wyrmscale Mail** `dragon_mail` | heavy | HP +55, ATTACK +2, EVASION +4 | — | 520 | Win CHAPTER III · Trials drop | Squire, Knight, Dragoon, Geomancer, Paladin, Dark Knight, Sapper |
 | **Leather Vest** `leather_vest` | light | HP +25, EVASION +3 | — | 90 | Starting gear | Anyone |
 | **Brawler's Gi** `brawler_gi` | light | HP +40, ATTACK +3, EVASION +6 | — | 380 | Trials drop | Anyone |
-| **Summoner's Robe** `summoner_robe` | robe | HP +25, MP +60, MAGIC +6 | — | 440 | Trials drop | Black Mage, White Mage, Geomancer, Time Weaver, Summoner, Oracle, Spellblade, Bard, Shaman, Necromancer |
+| **Summoner's Robe** `summoner_robe` | robe | HP +25, MP +60, MAGIC +6 | — | 440 | Trials drop | Black Mage, White Mage, Geomancer, Time Weaver, Summoner, Oracle, Spellblade, Bard, Shaman, Necromancer, Aeromancer |
 | **Frostfang Mail** `frostfang_mail` | heavy | HP +90, ATTACK +2 | guards slow | 880 | Choose "Climb Frostfang Pass and break the Court's fort before the Pale Heir reaches the sea." | Squire, Knight, Dragoon, Geomancer, Paladin, Dark Knight, Sapper |
 | **Templar Mail** `templar_mail` | heavy | HP +75, SPEED -1 | starts with shell | 560 | Choose "Make for Stormbreak Cape and stop the Drowned Regent at the water's edge!" · Trials drop | Squire, Knight, Dragoon, Geomancer, Paladin, Dark Knight, Sapper |
 | **Wolfpelt Mantle** `wolfpelt_mantle` | light | HP +25, EVASION +6, MOVE +1 | guards poison | 560 | First win at Howling Hollow | Anyone |
@@ -938,7 +955,7 @@ Optional battles at places on the world map (⚑). They can be fought any number
 | **Howling Hollow** | Zodiac Summit | Wild Beasts | Pack Leader (Dire Wolf), Dire Wolf (Dire Wolf), Wyvern (Wyvern), Bog Ooze (Bog Ooze), Marsh Wisp (Marsh Wisp), Stonehide Brute (Stonehide Brute), Bog Lurker (Bog Lurker) | Defeat every enemy | CHAPTER I |
 | **Briar Barrow** | Gloomy Mire | Barrow Things | Barrow Guard (Bone Knight), Basilisk (Basilisk), Thornling (Thornling), Bone Knight (Bone Knight), Briar Thornling (Thornling), Barrow Wisp (Marsh Wisp), Barrow Rime (Frost Sprite) | Defeat every enemy | CHAPTER III |
 | **Glasswing Dunes** | Saltglass Shore | Dune Beasts | Glasswing Wyvern (Wyvern), Dune Basilisk (Basilisk), Sea Thornling (Thornling), Dune Jackal (Dire Wolf), Glass Golem (Stonehide Brute), Drowned Sentry (Bone Knight) | Defeat every enemy | CHAPTER VII |
-| **Cinder Spring** | Cinder Caldera | Ashen Zealots | Ember Shaman (Shaman), Pyromancer (Black Mage), Cinder Monk (Monk), Ash Guard (Knight), Smoke Archer (Archer), Lava Warden (Geomancer), Emberback (Emberback) | Hold the marked ground 3 rounds, or defeat every enemy | CHAPTER IV |
+| **Cinder Spring** | Cinder Caldera | Ashen Zealots | Ember Shaman (Shaman), Pyromancer (Black Mage), Cinder Monk (Monk), Ash Guard (Knight), Smoke Archer (Archer), Lava Warden (Geomancer), Emberback (Emberback), Ash Wind Caller (Aeromancer) | Hold the marked ground 3 rounds, or defeat every enemy | CHAPTER IV |
 
 ## Side stories
 
@@ -1149,19 +1166,19 @@ Unlocked after the campaign. Each floor is generated from its number with a seed
 | Floor | Seal | Map | Enemies | Level | Boss | Jobs |
 | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
 | 1 | Seal of Aries | Riverside Ruins | 4 | 4 |  | Archer, Black Mage, Monk |
-| 2 | Seal of Taurus | Gloomy Mire | 4 | 5 |  | White Mage, Sapper, Spellblade |
+| 2 | Seal of Taurus | Gloomy Mire | 4 | 5 |  | White Mage, Aeromancer, Chemist |
 | 3 | Seal of Gemini | Night Battlement | 4 | 6 |  | Dark Knight, Stonehide Brute, Black Mage, Bard |
-| 4 | Seal of Cancer | Zodiac Summit | 4 | 7 |  | Sapper, Necromancer, Bog Ooze |
-| 5 | Seal of Leo: The Warden Wakes | Riverside Ruins | 5 | 8 | ★ | Dragoon, Necromancer, Bog Ooze, Geomancer, Ranger |
-| 6 | Seal of Virgo | Gloomy Mire | 5 | 9 |  | Necromancer, Dancer, Dire Wolf, Monk |
-| 7 | Seal of Libra | Night Battlement | 5 | 10 |  | Gunner, Necromancer, Monk |
-| 8 | Seal of Scorpio | Zodiac Summit | 5 | 11 |  | White Mage, Sapper, Paladin, Stonehide Brute, Dire Wolf |
-| 9 | Seal of Sagittarius | Riverside Ruins | 6 | 12 |  | Dancer, Chemist, Bone Knight, Dark Knight, Marsh Wisp, Basilisk |
-| 10 | Seal of Capricorn: The Warden Wakes | Gloomy Mire | 6 | 13 | ★ | Dragoon, Monk, Chemist, Stonehide Brute, Basilisk, Time Weaver |
+| 4 | Seal of Cancer | Zodiac Summit | 4 | 7 |  | Aeromancer, Sapper, Bog Ooze |
+| 5 | Seal of Leo: The Warden Wakes | Riverside Ruins | 5 | 8 | ★ | Dragoon, Sapper, Bog Ooze, Squire, Necromancer |
+| 6 | Seal of Virgo | Gloomy Mire | 5 | 9 |  | Necromancer, Dancer, Gunner, Dire Wolf, Monk |
+| 7 | Seal of Libra | Night Battlement | 5 | 10 |  | Dark Knight, Gunner, Sapper, Monk |
+| 8 | Seal of Scorpio | Zodiac Summit | 5 | 11 |  | White Mage, Aeromancer, Spellblade, Stonehide Brute, Dire Wolf |
+| 9 | Seal of Sagittarius | Riverside Ruins | 6 | 12 |  | Gunner, Bard, Bone Knight, Shaman, Marsh Wisp, Basilisk |
+| 10 | Seal of Capricorn: The Warden Wakes | Gloomy Mire | 6 | 13 | ★ | Dragoon, Monk, Chemist, Stonehide Brute, Basilisk, Geomancer |
 | 11 | Seal of Aquarius | Night Battlement | 6 | 14 |  | Knight, Basilisk, Bone Knight, Geomancer, Dire Wolf, Bog Ooze |
-| 12 | Seal of Pisces | Zodiac Summit | 6 | 15 |  | Paladin, Dancer, Time Weaver, Archer, Ninja, Wyvern |
-| 13 | Seal of Aries | Riverside Ruins | 6 | 16 |  | Gunner, Necromancer, Dire Wolf, Dragoon, Bog Ooze, Geomancer |
-| 14 | Seal of Taurus | Gloomy Mire | 6 | 17 |  | Frost Sprite, Squire, Oracle, Basilisk, Bone Knight, Thornling |
-| 15 | Seal of Gemini: The Warden Wakes | Night Battlement | 6 | 18 | ★ | Dragoon, Sapper, Time Weaver, Summoner, Bard, Bone Knight |
+| 12 | Seal of Pisces | Zodiac Summit | 6 | 15 |  | Paladin, Gunner, Time Weaver, Archer, Ninja, Wyvern |
+| 13 | Seal of Aries | Riverside Ruins | 6 | 16 |  | Dark Knight, Sapper, Dire Wolf, Dragoon, Bog Ooze, Squire |
+| 14 | Seal of Taurus | Gloomy Mire | 6 | 17 |  | Frost Sprite, Squire, Paladin, Basilisk, Bone Knight, Thornling |
+| 15 | Seal of Gemini: The Warden Wakes | Night Battlement | 6 | 18 | ★ | Dragoon, Aeromancer, Geomancer, Oracle, Dancer, Bone Knight |
 
 *Floors continue forever; the table shows the first 15.*

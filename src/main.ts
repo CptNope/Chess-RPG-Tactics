@@ -51,6 +51,7 @@ import { Chain, ChainLibrary, ChainProgress, chainStep, decodeChainShare } from 
 import { inReach, sumPulses, TotemPulse } from './core/Totems';
 import { layMapTraps, trapAt } from './core/Traps';
 import { applyWeather, WEATHER } from './core/Weather';
+import type { PushResult } from './core/Knockback';
 import { BARRICADE_ROUNDS, canBuildAt, canShape, FIELDWORKS, FIELDWORKS_ROUNDS, tickWorks, WorkChange } from './core/Earthworks';
 import { bodyAt, raisableAt, settleFallenThralls, worksOnBodies } from './core/Necromancy';
 import { GroundChange, HAZARDS, HazardPulse, holdGoal, markGround, SCORCH_ROUNDS, tickGround, zoneHolder, zoneKeys } from './core/Hazards';
@@ -1326,6 +1327,32 @@ class TacticsGame {
     return tile.hazard ? HAZARDS[tile.hazard].name : undefined;
   }
 
+  /** A unit the wind threw or pulled (0.60.0): it slides there, and what it hit is shown and logged. */
+  private async showPush(p: PushResult, caster: Unit, pull: boolean): Promise<void> {
+    const { unit } = p;
+    this.scene.updateUnits(this.units.filter((u) => u !== unit));
+    const ms = p.path.length > 1 ? this.scene.walkPath(unit.id, p.path) * 1000 : 0;
+    if (ms) await new Promise((r) => setTimeout(r, Math.min(900, ms * 0.6)));
+    this.scene.updateUnits(this.units);
+    const y = (u: Unit) => this.grid.getHeight(u.x, u.z) + 0.4;
+    const tiles = p.path.length - 1;
+    const how = pull ? `pulls ${unit.name} ${tiles} tile${tiles === 1 ? '' : 's'}` : `throws ${unit.name} ${tiles} tile${tiles === 1 ? '' : 's'}`;
+    let note = '';
+    if (p.hit) note = p.hit.unit ? ` into ${p.hit.unit.name}` : ' into a wall';
+    if (p.fall) note += `${note ? ',' : ''} off a ${Math.round(p.fall + 2)}-step drop`;
+    if (p.trap) note += `${note ? ',' : ''} onto a hidden ${p.trap.kind === 'snare' ? 'snare' : p.trap.kind}`;
+    this.ui.addLogEntry(`[WIND] ${caster.name} ${how}${note}${p.damage ? ` (${p.damage} damage)` : ''}.`, 'spell');
+    if (p.damage) {
+      SoundFX.playCrit();
+      this.scene.spawnFloatingDamage(unit.x, y(unit), unit.z, String(p.damage), 'damage');
+    }
+    if (p.hit?.unit && p.hit.otherDamage) this.scene.spawnFloatingDamage(p.hit.unit.x, y(p.hit.unit), p.hit.unit.z, String(p.hit.otherDamage), 'damage');
+    if (p.trap) await this.showTrap(unit, { sprung: p.trap, stopAt: { x: unit.x, z: unit.z } } as TrapStep);
+    if (unit.isDead) this.ui.addLogEntry(`[WIND] ${unit.name} falls!`, 'system');
+    this.ui.updateUnitCard(this.turnManager.activeUnit ?? caster, this.grid.getHeight(caster.x, caster.z));
+    this.tip('wind');
+  }
+
   /** Where a Sapper's single-tile work can go (0.54.0). */
   private canWork(ability: Ability, x: number, z: number): boolean {
     const tile = this.grid.getTile(x, z);
@@ -1458,7 +1485,9 @@ class TacticsGame {
       // A demolition charge aimed where nobody stands still brings barricades down (0.54.0)
       const blastsWalls = !!ability.demolish && !this.victimsFor(active, ability, tile.x, tile.z).length &&
         this.grid.mapData.tiles.some((t) => t.works && Math.abs(t.x - tile.x) + Math.abs(t.z - tile.z) <= ability.aoe);
-      if (ability.totem || ability.trap || worksOnBodies(ability) || ability.earthwork || blastsWalls) {
+      const pulls = !!ability.knockback && ability.power <= 0; // Draft moves someone, it doesn't strike (0.60.0)
+      const mover = pulls ? this.units.find((u) => !u.isDead && u !== active && u.x === tile.x && u.z === tile.z) : undefined;
+      if (ability.totem || ability.trap || worksOnBodies(ability) || ability.earthwork || blastsWalls || pulls) {
         // A totem (0.47.0) or a trap (0.49.0) goes on ground, not on someone: the first click shows
         // where it lands, the second sets it
         if (!this.grid.canTarget(active.x, active.z, tile.x, tile.z, ability.range, ability.heightTolerance, true)) {
@@ -1467,6 +1496,10 @@ class TacticsGame {
         }
         if (ability.trap && !ability.aoe && !this.trapFree(tile.x, tile.z)) {
           this.ui.showBanner('NO ROOM FOR A TRAP THERE');
+          return;
+        }
+        if (pulls && (!mover || mover.isBoss)) {
+          this.ui.showBanner(mover ? 'A BOSS HOLDS ITS GROUND' : 'NOBODY THERE TO MOVE');
           return;
         }
         if (ability.earthwork && !ability.aoe && !this.canWork(ability, tile.x, tile.z)) {
@@ -1491,6 +1524,10 @@ class TacticsGame {
           (!ability.earthwork || this.canWork(ability, t.x, t.z)));
         this.scene.setHighlights(reach, ability.earthwork && ability.power <= 0 ? 0xd97706 : ability.thrall ? 0xa78bfa : ability.corpseBurst ? 0xdc2626 : ability.trap ? 0xf59e0b : this.totemHelps(ability) ? 0x22c55e : 0xdc2626);
         this.scene.setCursor(tile.x, tile.z);
+        if (pulls) {
+          this.ui.showBanner(`${ability.knockback! < 0 ? 'PULL' : 'PUSH'} ${mover!.name.toUpperCase()} · SELECT AGAIN`);
+          return;
+        }
         if (ability.earthwork || blastsWalls) {
           this.ui.showBanner(blastsWalls ? 'THE BLAST · SELECT AGAIN TO BRING IT DOWN' : ability.earthwork === 'barricade' ? 'SELECT AGAIN TO BUILD IT HERE'
             : ability.earthwork === 'raise' ? 'SELECT AGAIN TO RAISE THE GROUND' : 'SELECT AGAIN TO DIG IT OUT');
@@ -1724,7 +1761,7 @@ class TacticsGame {
     const run = resolveAction(this.actionContext(), caster, ability, tx, tz, opts);
     const first = run.next();
     if (first.done || first.value.kind !== 'start') return;
-    const { victims, calling, summoning, faced, performanceEnded, hpPaid, totem, pulses, trapsSet, raised, burst } = first.value;
+    const { victims, calling, summoning, faced, performanceEnded, hpPaid, totem, pulses, trapsSet, raised, burst, pulled } = first.value;
     if (performanceEnded) this.ui.addLogEntry(`[PERFORMANCE] ${caster.name} stops performing.`, 'system');
     if (hpPaid > 0) {
       // A Dark Knight's price, paid in blood (0.46.0)
@@ -1766,7 +1803,8 @@ class TacticsGame {
     }
 
     if (faced && !called) this.scene.triggerUnitLunge(caster.id, tx, tz);
-    this.scene.updateUnits(this.units);
+    if (pulled) await this.showPush(pulled, caster, true); // the wind pulls (0.60.0)
+    else this.scene.updateUnits(this.units);
 
     if (calling) {
       SoundFX.playMagicCast();
@@ -1820,8 +1858,9 @@ class TacticsGame {
     // Each blow is rolled only when the previous one has been shown
     let step = run.next();
     while (!step.done) {
-      const { target, forecast, result, killed } = step.value as ActionHit;
+      const { target, forecast, result, killed, pushed } = step.value as ActionHit;
       this.presentResult(target, forecast, result);
+      if (pushed) await this.showPush(pushed, caster, false); // thrown by the wind (0.60.0)
       if (target.isDead && target.team === 'player') this.tip('fallen');
       if (killed && caster.team === 'player') this.kills[caster.id] = (this.kills[caster.id] || 0) + 1;
       if (result.reaction && result.reaction.type !== 'parry') {
