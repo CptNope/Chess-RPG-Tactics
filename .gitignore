@@ -12,3 +12,6 @@ release/
 
 # Browser play-test failure screenshots
 playtest-*.png
+
+# Wrangler (the versus server) local state
+.wrangler/

@@ -30,6 +30,8 @@ export interface BattleSnapshot {
   /** Tiles whose ground can change, by "x,z". */
   tiles: Record<string, Record<string, unknown>>;
   round: number;
+  /** Units that have had a turn this round (the round ends when everyone standing has). */
+  acted?: string[];
   /** Each seat's supplies, in versus. */
   pouches?: Record<string, number>[];
 }
@@ -37,7 +39,7 @@ export interface BattleSnapshot {
 const clone = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 
 /** Takes the state; with `viewer`, hides the traps of every side but the viewer's. */
-export function takeSnapshot(units: readonly Unit[], tiles: readonly TileData[], round: number, pouches?: Record<string, number>[], viewer?: string): BattleSnapshot {
+export function takeSnapshot(units: readonly Unit[], tiles: readonly TileData[], round: number, pouches?: Record<string, number>[], viewer?: string, acted?: Iterable<string>): BattleSnapshot {
   return {
     units: units.map((u) => {
       const s: UnitState = { id: u.id, gear: Object.fromEntries(Object.entries(u.equipment).map(([k, it]) => [k, it?.id ?? null])) };
@@ -50,6 +52,7 @@ export function takeSnapshot(units: readonly Unit[], tiles: readonly TileData[],
     }),
     tiles: Object.fromEntries(tiles.map((t) => [`${t.x},${t.z}`, Object.fromEntries(TILE_KEYS.flatMap((k) => (t[k] !== undefined ? [[k, clone(t[k])]] : [])))])),
     round,
+    ...(acted ? { acted: [...acted].sort() } : {}),
     ...(pouches ? { pouches: clone(pouches) } : {})
   };
 }

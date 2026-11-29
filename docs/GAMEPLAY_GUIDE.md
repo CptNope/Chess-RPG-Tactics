@@ -369,6 +369,21 @@ Press **H**, the **?** button, or **View/Back** on a controller in-game for the 
 - **Saving and sharing rules.** **Save rule set** keeps your setup's rules under a name, next to the presets. **Share code** gives you a code to send a friend; **Use a code** (or opening a shared link) plays under it. Names and teams stay as you set them.
 - **What carries over.** Nothing. Each player shares 2 Potions and a Phoenix Feather; nobody earns EXP or JP, stolen gear goes back at the end, and the match isn't saved. Your campaign is exactly as you left it.
 
+### Online (0.66)
+
+**Online** on the title screen plays friends over the internet, 2 to 4 players.
+
+- **Make or join a room.** Enter your name, then **Make a room**, or type a friend's six-letter code and **Join**. **Copy invite link** in the room gives a link that opens straight to it.
+- **The host sets everything:** the rule set and every rule under More rules, the seats and their sides, and which seats the AI plays. The host can also give a seat to someone else. Everyone else sees the settings, greyed out.
+- **Players set their own seat:** your name and your team (a preset, one from your Team Builder, or your campaign squad). Then press **Ready**. The host starts once everyone is ready.
+- **The host's online rules:**
+  - **Dropped player: grace:** how long someone who loses their connection has to come back, before the AI plays their units or they forfeit (whichever the host chose).
+  - **Hide teams until the start:** nobody sees the others' picks in the lobby.
+  - The turn timer and time bank are kept by the room, so they hold for everyone.
+- **Your turn online** is move, then act: walk (or not), pick an ability and its target, then a facing. The whole turn goes to the room, which plays it for everyone. **AUTO** asks the room's AI to play it.
+- **Losing your connection** isn't the end: the game reconnects by itself, and reloading the page brings you back to your seat. Leaving a match early forfeits it.
+- **After the match,** the host can call a rematch with the same settings.
+
 ---
 
 ## 10. The Workshop: build your own battles

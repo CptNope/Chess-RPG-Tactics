@@ -37,6 +37,13 @@ jobs:
 
       - name: Type-check and build with Vite
         run: npm run build
+        env:
+          # The online versus server's address (0.66.0): the repository variable VERSUS_SERVER,
+          # e.g. https://chess-rpg-versus.<you>.workers.dev. Unset, the build has no online play.
+          VITE_VERSUS_SERVER: ${{ vars.VERSUS_SERVER }}
+
+      - name: Type-check the versus server
+        run: npm --prefix server ci && npm --prefix server run check
 
       - name: Smoke-test the build output
         run: npm run test:build

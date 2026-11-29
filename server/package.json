@@ -1,0 +1,16 @@
+{
+  "name": "chess-rpg-versus",
+  "private": true,
+  "description": "The online versus server for Chess RPG Tactics: a Cloudflare Worker with one Durable Object per room (ADR 0071).",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy",
+    "check": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261127.1",
+    "typescript": "^5.6.0",
+    "wrangler": "^4.40.0"
+  }
+}

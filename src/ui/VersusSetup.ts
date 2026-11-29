@@ -17,6 +17,25 @@ import { decodePayload, encodePayload } from '../core/Scenario';
 import { SaveManager } from '../core/SaveManager';
 import { squadToTeam, TeamSpec } from '../core/Teams';
 import { loadTeams, TeamBuilder } from './TeamBuilder';
+import type { ClientMsg, SeatInfo, ServerMsg } from '../core/Online';
+import { isRoomCode } from '../core/Online';
+
+/** An online room's lobby as this browser sees it (0.66.0). */
+export interface RoomView {
+  code: string;
+  you: number | null;
+  host: boolean;
+  seats: SeatInfo[];
+  problem: string | null;
+  hidden: boolean[];
+  /** Ready, as the room last said. */
+  ready: boolean;
+  status: 'connecting' | 'open' | 'lost' | 'closed';
+}
+
+const NAME_KEY = 'chess_rpg_tactics_online_name_v1';
+const savedName = () => { try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; } };
+const keepName = (n: string) => { try { localStorage.setItem(NAME_KEY, n); } catch { /* private mode */ } };
 import {
   defaultRules, DupeRule, MatchRules, MAX_LEVEL, MAX_SEATS, MAX_SUPPLIES, MAX_UNITS, MIN_LEVEL, MIN_SEATS, normalizeRules, normalizeRuleSet, normalizeSetup,
   clockText, GIL_STEP, GRACES, JP_STEP, MAX_GIL, MAX_JP, ROUND_CAPS, RuleSet, TIME_BANKS, TURN_TIMERS, ruleSetOf, SEAT_CSS, SeatControl, suppliesFor, validateSetup, VersusSeat, VersusSetup, VersusVictory, WeatherRule, WEATHER_RULES, withRuleSet
@@ -112,7 +131,64 @@ export class VersusSetupScreen {
     back: () => { this.view = 'setup'; this.refreshTeams(); this.render(); }
   });
 
-  constructor(private readonly opts: { start: (s: VersusSetup) => void; back: () => void; focus: (el: HTMLElement | null) => void }) {}
+  /** The online room this screen is the lobby of (0.66.0), and the online entry form. */
+  private room: RoomView | null = null;
+  private entry: { name: string; code: string; busy: boolean; error: string; server: string } | null = null;
+
+  constructor(private readonly opts: {
+    start: (s: VersusSetup) => void;
+    back: () => void;
+    focus: (el: HTMLElement | null) => void;
+    /** Online (0.66.0): make or join a room, send to it, leave it. */
+    online?: {
+      server: () => string;
+      create: (name: string) => Promise<void>;
+      join: (code: string, name: string) => Promise<void>;
+      send: (m: ClientMsg) => void;
+      leave: () => void;
+      invite: (code: string) => string;
+    };
+  }) {}
+
+  /** Opens the online form: your name, then make a room or join one by its code. */
+  openOnline(code = ''): void {
+    this.open();
+    this.room = null;
+    this.online = true;
+    this.entry = { name: savedName(), code, busy: false, error: '', server: this.opts.online?.server() || '' };
+    this.render();
+    this.opts.focus(this.el?.querySelector<HTMLElement>(code ? '[data-k="on-join"]' : '[data-k="on-name"]') || null);
+  }
+
+  /** The room's lobby, as it just said (0.66.0). */
+  showLobby(m: Extract<ServerMsg, { t: 'lobby' }>, status: RoomView['status']): void {
+    if (!this.el) this.open();
+    this.entry = null;
+    this.online = true;
+    this.view = this.view === 'teams' ? 'teams' : 'setup';
+    this.setup = m.setup;
+    this.room = { code: m.code, you: m.you, host: m.host, seats: m.seats, problem: m.problem, hidden: m.hidden, ready: m.you !== null && !!m.seats[m.you]?.ready, status };
+    this.render();
+  }
+
+  /** The line to the room changed (dropped, back). */
+  roomStatus(status: RoomView['status'], seats?: SeatInfo[]): void {
+    if (!this.room) return;
+    this.room.status = status;
+    if (seats) this.room.seats = seats;
+    this.render();
+  }
+
+  /** A message from the room to show on the screen. */
+  roomNote(text: string): void {
+    this.note = text;
+    if (this.entry) { this.entry.error = text; this.entry.busy = false; }
+    this.render();
+  }
+
+  get inRoom(): boolean {
+    return !!this.room;
+  }
 
   get isOpen(): boolean {
     return !!this.el;
@@ -120,6 +196,10 @@ export class VersusSetupScreen {
 
   /** Opens the screen; with a rule set (a `#r=` link), plays under it; with a team (`#t=`), adds it to the builder. */
   open(incoming?: RuleSet, team?: TeamSpec): void {
+    this.room = null;
+    this.entry = null;
+    this.online = false;
+    this.el?.remove();
     this.setup = loadSetup();
     this.saved = loadRuleSets();
     this.view = 'setup';
@@ -223,9 +303,29 @@ export class VersusSetupScreen {
   }
 
   private change(fn: () => void): void {
+    const room = this.room;
+    if (!room) {
+      fn();
+      SoundFX.playMenuBlip();
+      saveSetup(this.setup);
+      this.render();
+      return;
+    }
+    // Online (0.66.0): your own seat's name and team go to the room as yours; the host sends the rest
+    const before = structuredClone(this.setup);
     fn();
     SoundFX.playMenuBlip();
-    saveSetup(this.setup);
+    const send = this.opts.online!.send;
+    const you = room.you;
+    if (you !== null) {
+      const a = before.seats[you], b = this.setup.seats[you];
+      if (a && b && (a.name !== b.name || a.teamId !== b.teamId || JSON.stringify(a.custom) !== JSON.stringify(b.custom))) {
+        send({ t: 'team', name: b.name, teamId: b.teamId, custom: b.custom ? { source: b.custom.source, spec: b.custom.spec } : null });
+      }
+    }
+    if (room.host && JSON.stringify({ ...before, seats: before.seats.map((x, i) => (i === you ? null : x)) }) !== JSON.stringify({ ...this.setup, seats: this.setup.seats.map((x, i) => (i === you ? null : x)) })) {
+      send({ t: 'settings', setup: this.setup });
+    }
     this.render();
   }
 
@@ -255,22 +355,42 @@ export class VersusSetupScreen {
       : seat.custom?.source === 'campaign' ? `Your campaign squad, ${this.setup.rules.levelSync ? `at level ${this.setup.level}` : 'at its own levels'}, with everything it has learned and wears.`
         : team.blurb;
     const edit = (fn: () => void) => this.change(fn);
+    const room = this.room;
+    const info = room?.seats[i];
+    // Online: you edit your own seat; the host edits the AI's seats and who plays each empty one
+    const mine = !room || room.you === i;
+    const hostsAi = !!room?.host && seat.control === 'ai';
+    const canTeam = mine || hostsAi || (!!room?.host && !info?.occupied);
+    if (room?.hidden[i]) {
+      return h('section', { class: 'vs-seat', style: `--seat:${SEAT_CSS[i]}`, 'aria-label': `Seat ${i + 1}` },
+        h('div', { class: 'vs-seat-head' }, h('span', { class: 'vs-chip', 'aria-hidden': 'true' }), h('strong', { class: 'vs-seat-name' }, info?.name || seat.name)),
+        this.seatStatus(i),
+        h('p', { class: 'vs-blurb' }, 'Their team stays hidden until the match starts.'));
+    }
     return h('section', { class: 'vs-seat', style: `--seat:${SEAT_CSS[i]}`, 'aria-label': `Seat ${i + 1}` },
       h('div', { class: 'vs-seat-head' },
         h('span', { class: 'vs-chip', 'aria-hidden': 'true' }),
-        h('input', {
+        mine ? h('input', {
           class: 'ws-input vs-name', type: 'text', maxlength: '16', value: seat.name, 'aria-label': `Seat ${i + 1} name`, 'data-k': `name-${i}`,
-          onchange: (e: Event) => edit(() => { seat.name = (e.target as HTMLInputElement).value.trim().slice(0, 16) || `Player ${i + 1}`; })
-        })),
-      h('div', { class: 'ws-seg vs-control', role: 'group', 'aria-label': `Seat ${i + 1}: who plays` },
+          onchange: (e: Event) => edit(() => { seat.name = (e.target as HTMLInputElement).value.trim().slice(0, 16) || `Player ${i + 1}`; if (room) keepName(seat.name); })
+        }) : h('strong', { class: 'vs-seat-name' }, info?.name || seat.name)),
+      room ? this.seatStatus(i) : null,
+      !room ? h('div', { class: 'ws-seg vs-control', role: 'group', 'aria-label': `Seat ${i + 1}: who plays` },
         ...(['human', 'ai'] as SeatControl[]).map((c) => h('button', {
           class: 'ws-btn' + (seat.control === c ? ' active' : ''), 'aria-pressed': String(seat.control === c), 'data-k': `ctl-${i}-${c}`,
           onclick: () => edit(() => { seat.control = c; })
-        }, c === 'human' ? 'Person' : 'AI'))),
+        }, c === 'human' ? 'Person' : 'AI')))
+        : room.host && !info?.occupied ? h('div', { class: 'ws-seg vs-control', role: 'group', 'aria-label': `Seat ${i + 1}: who plays` },
+          ...(['human', 'ai'] as SeatControl[]).map((c) => h('button', {
+            class: 'ws-btn' + (seat.control === c ? ' active' : ''), 'aria-pressed': String(seat.control === c), 'data-k': `ctl-${i}-${c}`,
+            onclick: () => { SoundFX.playMenuBlip(); this.opts.online!.send({ t: 'seat', seat: i, action: c === 'ai' ? 'ai' : 'open' }); }
+          }, c === 'human' ? 'Open seat' : 'AI')))
+          : room.host && info?.occupied && room.you !== i ? h('div', { class: 'vs-share' }, this.btn(`kick-${i}`, 'Give the seat to someone else', () => { SoundFX.playMenuBlip(); this.opts.online!.send({ t: 'seat', seat: i, action: 'kick' }); }, { class: 'ws-btn ws-danger' }))
+            : null,
       h('label', { class: 'ws-field' }, h('span', { class: 'ws-label' }, 'Team'),
         (() => {
           const sel = h('select', {
-            class: 'hud-select', 'data-k': `team-${i}`,
+            class: 'hud-select', 'data-k': `team-${i}`, disabled: !canTeam,
             onchange: (e: Event) => edit(() => this.pickTeam(seat, (e.target as HTMLSelectElement).value))
           }, ...this.teamOptions());
           sel.value = this.teamValue(seat);
@@ -278,12 +398,23 @@ export class VersusSetupScreen {
         })()),
       h('p', { class: 'vs-blurb' }, blurb),
       h('p', { class: 'vs-roster' }, roster),
-      sides > 2 ? h('div', { class: 'ws-seg vs-side', role: 'group', 'aria-label': `Seat ${i + 1}: side` },
+      sides > 2 && (!room || room.host) ? h('div', { class: 'ws-seg vs-side', role: 'group', 'aria-label': `Seat ${i + 1}: side` },
         h('span', { class: 'ws-label' }, 'Side'),
         ...SIDE_NAMES.slice(0, sides).map((n, s) => h('button', {
           class: 'ws-btn' + (seat.side === s ? ' active' : ''), 'aria-pressed': String(seat.side === s), 'data-k': `side-${i}-${s}`,
           'aria-label': `Side ${n}`, onclick: () => edit(() => { seat.side = s; })
         }, n))) : null);
+  }
+
+  /** Who sits at a seat online, and whether they're ready. */
+  private seatStatus(i: number): HTMLElement {
+    const room = this.room!;
+    const info = room.seats[i];
+    const seat = this.setup.seats[i];
+    const text = seat.control === 'ai' ? 'Played by the AI'
+      : !info?.occupied ? 'Open: waiting for someone to join'
+        : `${room.you === i ? 'You' : info.name}${info.host ? ' (host)' : ''} · ${!info.connected ? 'reconnecting…' : info.host ? 'hosting' : info.ready ? 'ready ✓' : 'not ready'}`;
+    return h('p', { class: 'vs-occupant' + (info?.occupied && (info.ready || info.host) ? ' ok' : '') }, text);
   }
 
   private btn(key: string, text: string, onclick: () => void, extra: Record<string, unknown> = {}): HTMLButtonElement {
@@ -434,17 +565,30 @@ export class VersusSetupScreen {
       if (again) again.focus({ preventScroll: true });
       return;
     }
-    const problem = validateSetup(s);
+    if (this.entry) return this.renderEntry(focusKey);
+    const room = this.room;
+    if (room && !room.host) this.moreOpen = true; // a guest can't press it: show every rule
+    const problem = room ? room.problem : validateSetup(s);
     const allies = new Set(s.seats.map((x) => x.side)).size < s.seats.length;
     const humans = s.seats.filter((x) => x.control === 'human').length;
+    // Online, only the host changes the match: everyone else sees it, greyed out
+    const settings = (...kids: (HTMLElement | null)[]) => (room && !room.host ? h('fieldset', { class: 'vs-locked', disabled: true }, ...kids) : h('div', { class: 'vs-group' }, ...kids));
     const win = h('div', { class: 'modal-window hud-panel vs-window' },
       h('div', { class: 'modal-header' },
-        h('h2', { id: 'versus-title' }, 'VERSUS'),
-        h('button', { class: 'ws-btn', 'data-k': 'back', onclick: () => { SoundFX.playMenuBlip(); this.opts.back(); } }, 'Back')),
-      h('p', { class: 'vs-intro' }, humans > 1
-        ? 'Hot-seat: pass the device when a turn changes hands. A match never touches your campaign save.'
-        : 'Play against the AI on this device. A match never touches your campaign save.'),
-      this.ruleSetRow(),
+        h('h2', { id: 'versus-title' }, room ? `ONLINE · ROOM ${room.code}` : 'VERSUS'),
+        room ? h('div', { class: 'vs-share' },
+          this.btn('invite', 'Copy invite link', () => {
+            const link = this.opts.online!.invite(room.code);
+            navigator.clipboard?.writeText(link).then(() => this.roomNote('Invite link copied: send it to your friends.'), () => this.roomNote(`Send your friends this link: ${link}`));
+          }),
+          this.btn('leave', 'Leave', () => { SoundFX.playMenuBlip(); this.opts.online!.leave(); }))
+          : h('button', { class: 'ws-btn', 'data-k': 'back', onclick: () => { SoundFX.playMenuBlip(); this.opts.back(); } }, 'Back')),
+      h('p', { class: 'vs-intro' }, room
+        ? (room.status !== 'open' ? 'Connection lost: trying to get back in…' : room.host ? `You host this room. Share the code ${room.code} (or the invite link), set the match up, then start it when everyone is ready.` : 'The host sets the match up. Pick your name and team, then press Ready.')
+        : humans > 1
+          ? 'Hot-seat: pass the device when a turn changes hands. A match never touches your campaign save.'
+          : 'Play against the AI on this device. A match never touches your campaign save.'),
+      settings(this.ruleSetRow(),
       h('div', { class: 'vs-settings' },
         this.seg('seats', 'Players', [...Array(MAX_SEATS - MIN_SEATS + 1).keys()].map((k) => [k + MIN_SEATS, String(k + MIN_SEATS)] as [number, string]), s.seats.length, (n) => this.setSeats(n)),
         this.stepper('units', 'Units each', s.units, 1, MAX_UNITS, (v) => { s.units = v; }),
@@ -455,21 +599,78 @@ export class VersusSetupScreen {
             h('option', { value: 'random', selected: s.mapId === 'random' }, 'Random'),
             ...VERSUS_MAP_IDS.map((id) => h('option', { value: id, selected: id === s.mapId }, mapName(id)))))),
       s.victory === 'leader' ? h('p', { class: 'vs-blurb' }, '♛ Each team’s first unit leads it. When a leader falls, its whole team leaves the field.') : null,
-      this.moreRules(),
+      this.moreRules()),
       h('div', { class: 'vs-share' },
         h('button', { class: 'ws-btn', 'data-k': 'open-builder', onclick: () => { SoundFX.playMenuBlip(); this.view = 'teams'; this.builder.reset(); this.render(); } }, 'Team Builder…')),
       h('div', { class: 'vs-seats' }, ...s.seats.map((_, i) => this.seatCard(i))),
       s.seats.length > 2 ? h('p', { class: 'vs-blurb' }, allies ? 'Seats on the same side are allies: they can’t hurt each other, and share heals and buffs.' : 'Everyone for themselves. Give two seats the same side to make a team.') : null,
+      room && this.note ? h('p', { class: 'vs-note', 'aria-live': 'polite' }, this.note) : null,
       h('div', { class: 'result-actions vs-actions' },
         h('p', { class: 'vs-problem', 'aria-live': 'polite' }, problem || ''),
-        h('button', {
+        room && !room.host ? h('button', {
+          class: room.ready ? '' : 'primary', 'data-k': 'ready',
+          onclick: () => { SoundFX.playMenuBlip(); this.opts.online!.send({ t: 'ready', ready: !room.ready }); }
+        }, room.ready ? 'Not ready' : 'Ready') : null,
+        !room || room.host ? h('button', {
           class: 'primary', 'data-k': 'start', disabled: !!problem,
-          onclick: () => { if (validateSetup(this.setup)) return; SoundFX.playMenuBlip(); saveSetup(this.setup); this.opts.start(structuredClone(this.setup)); }
-        }, 'Start match')));
+          onclick: () => {
+            if (room) { SoundFX.playMenuBlip(); this.opts.online!.send({ t: 'start' }); return; }
+            if (validateSetup(this.setup)) return;
+            SoundFX.playMenuBlip();
+            saveSetup(this.setup);
+            this.opts.start(structuredClone(this.setup));
+          }
+        }, 'Start match') : null));
     this.el.replaceChildren(win);
 
     const again = focusKey ? win.querySelector<HTMLElement>(`[data-k="${CSS.escape(focusKey)}"]`) : null;
     if (again) again.focus({ preventScroll: true });
     else if (focusKey) focusablesIn(win)[0]?.focus({ preventScroll: true });
+  }
+
+  /** The online form (0.66.0): a name, then make a room or join one with a code. */
+  private renderEntry(focusKey: string): void {
+    const e = this.entry!;
+    const online = this.opts.online;
+    const go = (fn: () => Promise<void>) => {
+      const name = e.name.trim().slice(0, 16);
+      if (!name) { e.error = 'Pick a name first.'; this.render(); return; }
+      keepName(name);
+      e.busy = true;
+      e.error = '';
+      this.render();
+      fn().catch((err: Error) => { e.busy = false; e.error = err.message || 'That didn\'t work.'; this.render(); });
+    };
+    const win = h('div', { class: 'modal-window hud-panel vs-window vs-entry' },
+      h('div', { class: 'modal-header' },
+        h('h2', { id: 'versus-title' }, 'ONLINE VERSUS'),
+        h('button', { class: 'ws-btn', 'data-k': 'back', onclick: () => { SoundFX.playMenuBlip(); this.opts.back(); } }, 'Back')),
+      !e.server ? h('p', { class: 'vs-intro' }, 'Online play isn\'t switched on for this copy of the game yet. Hot-seat versus works now: Versus on the title screen.')
+        : h('div', { class: 'tb' },
+          h('p', { class: 'vs-intro' }, 'Play friends online, 2 to 4 players. Make a room and share its code, or join a friend\'s. The host chooses every rule: teams and budgets, the clock, what happens when someone drops out.'),
+          h('label', { class: 'ws-field' }, h('span', { class: 'ws-label' }, 'Your name'),
+            h('input', { class: 'ws-input', type: 'text', maxlength: '16', value: e.name, 'data-k': 'on-name', oninput: (ev: Event) => { e.name = (ev.target as HTMLInputElement).value; } })),
+          h('div', { class: 'vs-settings' },
+            h('div', { class: 'ws-field' }, h('span', { class: 'ws-label' }, 'New room'),
+              h('button', { class: 'ws-btn ws-primary', 'data-k': 'on-create', disabled: e.busy, onclick: () => go(() => online!.create(e.name.trim())) }, 'Make a room')),
+            h('div', { class: 'ws-field' }, h('span', { class: 'ws-label' }, 'Join a room'),
+              h('div', { class: 'vs-panel' },
+                h('input', {
+                  class: 'ws-input vs-code', type: 'text', maxlength: '6', value: e.code, placeholder: 'CODE', 'aria-label': 'Room code', 'data-k': 'on-code', autocapitalize: 'characters',
+                  oninput: (ev: Event) => { e.code = (ev.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z]/g, ''); }
+                }),
+                h('button', {
+                  class: 'ws-btn', 'data-k': 'on-join', disabled: e.busy, onclick: () => {
+                    const code = e.code.trim().toUpperCase();
+                    if (!isRoomCode(code)) { e.error = 'A room code is six letters.'; this.render(); return; }
+                    go(() => online!.join(code, e.name.trim()));
+                  }
+                }, 'Join')))),
+          h('p', { class: 'vs-hint' }, 'Online turns are move, then act. Everyone needs the same version of the game: reload if the room says so.')),
+      e.busy ? h('p', { class: 'vs-note' }, 'Connecting…') : null,
+      e.error ? h('p', { class: 'vs-problem', role: 'alert' }, e.error) : null);
+    this.el!.replaceChildren(win);
+    const again = focusKey ? win.querySelector<HTMLElement>(`[data-k="${CSS.escape(focusKey)}"]`) : null;
+    if (again) again.focus({ preventScroll: true });
   }
 }
