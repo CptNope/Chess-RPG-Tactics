@@ -4,7 +4,7 @@ import { BattleGrid } from '../src/core/Grid';
 import { Battle, runBattle } from '../src/core/Battle';
 import { planTurn } from '../src/core/EnemyAI';
 import {
-  applyRules, buildVersusUnits, DEFAULT_RULES, MatchRules, normalizeRules, normalizeRuleSet, normalizeSetup, pickWeather,
+  applyRules, buildVersusUnits, DEFAULT_RULES, defaultRules, MatchRules, normalizeRules, normalizeRuleSet, normalizeSetup, pickWeather,
   ruleSetOf, ruledOut, suppliesFor, teamRuleProblem, validateSetup, versusOutcome, VERSUS_RULES, VersusSetup, withRuleSet
 } from '../src/core/Versus';
 import { JobSystem } from '../src/core/JobSystem';
@@ -14,7 +14,7 @@ import { VERSUS_PRESETS } from '../src/data/versus';
 import { seededRng } from '../src/core/Rng';
 import { decodeRuleSet, encodeRuleSet } from '../src/ui/VersusSetup';
 
-const rules = (over: Partial<MatchRules> = {}): MatchRules => ({ ...DEFAULT_RULES, bannedJobs: [], ...over });
+const rules = (over: Partial<MatchRules> = {}): MatchRules => ({ ...defaultRules(), ...over });
 const setup = (over: Partial<VersusSetup> = {}): VersusSetup => ({
   seats: [
     { name: 'Ana', control: 'human', teamId: 'embers', side: 0 },

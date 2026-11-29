@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.64.0] - 2026-11-29
+
+### Added
+- **The Team Builder.** On the versus screen, build your own team of up to five, the campaign's way:
+  - Put JP into jobs to raise their levels and open the next jobs.
+  - Learn abilities with each job's JP.
+  - Pick a secondary skillset, reaction, support and movement.
+  - Buy gear from the shop's stock.
+  - The match's rules set the budgets: 1,500 JP per unit and 3,000 gil per team by default, both changeable under More rules.
+- **Bring your campaign squad.** Any save slot's squad can play a match: the party you picked last comes first, with everything it has learned and wears. It plays at the match's level, or at its own if you turn level sync off.
+- **Share teams.** Teams are kept in your browser; **Share code** gives a team code to send, and **Use a team code** or a shared link adds one.
+- **New rules:** which teams are allowed (presets, built, campaign squads), JP per built unit, gil per built team, and level sync.
+
+### Developer
+- `core/Teams.ts`: the team format, `validateTeam`, and campaign squads as teams.
+- `#t=` links.
+- ADR 0069.
+- 12 new tests (438 total).
+
 ## [0.63.0] - 2026-11-29
 
 ### Added

@@ -30,6 +30,7 @@ import { CAMPAIGN_RULES } from './core/Rules';
 import { buildVersusUnits, pickMap, pickWeather, retireLeaderless, SEAT_CSS, versusOutcome, VersusOutcome, VERSUS_RULES, VersusSetup } from './core/Versus';
 import { allianceOf } from './core/Sides';
 import { decodeRuleSet, VersusSetupScreen } from './ui/VersusSetup';
+import { decodeTeam } from './ui/TeamBuilder';
 import { Unit, Ability, CombatForecast, FacingDirection, DialogueLine, CampaignChapter, TileData } from './core/types';
 import { CAMPAIGN_CHAPTERS } from './data/campaign';
 import { ITEMS, STARTING_ARMORY } from './data/items';
@@ -312,7 +313,7 @@ class TacticsGame {
     this.gameLoop();
     // Automated play-tests (?fast) and share links skip the title screen
     const params = new URLSearchParams(location.search);
-    const shared = /^#[scr]=/.test(location.hash); // a scenario or a chain (0.42.0), a versus rule set (0.63.0)
+    const shared = /^#[scrt]=/.test(location.hash); // a scenario or a chain (0.42.0), a versus rule set (0.63.0) or team (0.64.0)
     if (params.has('fast') || params.has('notitle') || shared) {
       this.hideTitle();
       if (!shared) this.playChapterIntro();
@@ -2510,6 +2511,15 @@ class TacticsGame {
 
   /** Opens a scenario (#s=…) or a chain (#c=…, 0.42.0) shared as a link in the Workshop. */
   private openShareLink(): void {
+    if (location.hash.startsWith('#t=')) {
+      // A versus team (0.64.0): into the Team Builder
+      const text = location.hash;
+      history.replaceState(null, '', location.pathname + location.search);
+      decodeTeam(text)
+        .then((t) => { this.currentMode = 'menu'; this.versusUI.open(undefined, t); })
+        .catch((e: Error) => { this.ui.showBanner(e.message.toUpperCase()); this.showTitle(); });
+      return;
+    }
     if (location.hash.startsWith('#r=')) {
       // A versus rule set (0.63.0): open the versus screen playing under it
       const text = location.hash;

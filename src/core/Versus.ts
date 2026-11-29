@@ -16,6 +16,7 @@ import { allianceOf } from './Sides';
 import { JOBS } from '../data/jobs';
 import { PRESET_TEAMS, VERSUS_MAP_IDS } from '../data/versus';
 import { SIGNATURES } from '../data/signatures';
+import { memberToUnit, normalizeTeam, TeamSource, TeamSpec, validateTeam } from './Teams';
 
 export type VersusVictory = 'last' | 'leader';
 export type SeatControl = 'human' | 'ai';
@@ -23,8 +24,10 @@ export type SeatControl = 'human' | 'ai';
 export interface VersusSeat {
   name: string;
   control: SeatControl;
-  /** A preset team's id (data/versus.ts). */
+  /** A preset team's id (data/versus.ts); ignored when the seat brings its own team. */
   teamId: string;
+  /** A team the seat brings (0.64.0): one built in the Team Builder, or a campaign squad. */
+  custom?: { source: TeamSource; spec: TeamSpec; ref?: string };
   /** Which side the seat fights on: seats with the same number are allies. */
   side: number;
 }
@@ -54,11 +57,28 @@ export interface MatchRules {
   bannedJobs: string[];
   /** How many of one job a team may field. */
   dupes: DupeRule;
+  /** Where teams may come from (0.64.0): the presets, the Team Builder, campaign saves. */
+  sources: { preset: boolean; built: boolean; campaign: boolean };
+  /** JP each built unit may put into jobs (0.64.0). */
+  jp: number;
+  /** Gil each built team may spend on gear (0.64.0). */
+  gil: number;
+  /** Campaign squads play at the match's level (0.64.0); off, at their own. */
+  levelSync: boolean;
 }
 
 export const DEFAULT_RULES: Readonly<MatchRules> = Object.freeze({
-  supplies: 3, raise: true, summons: true, signatures: true, weather: 'none', roundCap: 0, startCt: 'normal', bannedJobs: [], dupes: 'any'
-});
+  supplies: 3, raise: true, summons: true, signatures: true, weather: 'none', roundCap: 0, startCt: 'normal', bannedJobs: [], dupes: 'any',
+  sources: Object.freeze({ preset: true, built: true, campaign: true }), jp: 1500, gil: 3000, levelSync: true
+}) as Readonly<MatchRules>;
+
+export const MAX_JP = 10000;
+export const JP_STEP = 250;
+export const MAX_GIL = 50000;
+export const GIL_STEP = 500;
+
+/** Fresh default rules, safe to change. */
+export const defaultRules = (): MatchRules => ({ ...DEFAULT_RULES, bannedJobs: [], sources: { ...DEFAULT_RULES.sources } });
 
 export const MAX_SUPPLIES = 10;
 export const ROUND_CAPS = [0, 10, 15, 20, 25, 30, 40, 50];
@@ -92,7 +112,16 @@ export function normalizeRules(raw: unknown): MatchRules {
     roundCap: ROUND_CAPS.includes(Number(r.roundCap)) ? Number(r.roundCap) : DEFAULT_RULES.roundCap,
     startCt: r.startCt === 'random' ? 'random' : 'normal',
     bannedJobs: Array.isArray(r.bannedJobs) ? [...new Set(r.bannedJobs.filter((j): j is string => typeof j === 'string' && !!JOBS[j] && !JOBS[j].monster))].sort() : [],
-    dupes: r.dupes === 'two' || r.dupes === 'unique' ? r.dupes : 'any'
+    dupes: r.dupes === 'two' || r.dupes === 'unique' ? r.dupes : 'any',
+    sources: (() => {
+      const src = (r.sources && typeof r.sources === 'object' ? r.sources : {}) as Record<string, unknown>;
+      const pick = (k: 'preset' | 'built' | 'campaign') => (typeof src[k] === 'boolean' ? src[k] as boolean : DEFAULT_RULES.sources[k]);
+      const out = { preset: pick('preset'), built: pick('built'), campaign: pick('campaign') };
+      return out.preset || out.built || out.campaign ? out : { ...DEFAULT_RULES.sources };
+    })(),
+    jp: int('jp', 0, MAX_JP),
+    gil: int('gil', 0, MAX_GIL),
+    levelSync: bool('levelSync')
   };
 }
 
@@ -154,8 +183,18 @@ export function validateSetup(s: VersusSetup): string | null {
   if (new Set(s.seats.map((x) => x.side)).size < 2) return 'Everyone is on the same side.';
   if (!s.seats.some((x) => x.control === 'human')) return 'At least one seat needs a person.';
   for (const seat of s.seats) {
+    if (seat.custom) {
+      const { source, spec } = seat.custom;
+      if (!s.rules.sources[source]) return `${seat.name}: ${source === 'built' ? 'built teams' : 'campaign squads'} aren't allowed in this match.`;
+      const issues = validateTeam(spec, s.rules, source);
+      if (issues.length) return `${seat.name}'s team (${spec.name || 'unnamed'}): ${issues[0]}`;
+      const problem = teamRuleProblem(spec.members.slice(0, s.units).map((m) => m.jobId), s.rules);
+      if (problem) return `${seat.name}'s team (${spec.name}) has ${problem}.`;
+      continue;
+    }
     const team = PRESET_TEAMS.find((t) => t.id === seat.teamId);
     if (!team) return `Unknown team "${seat.teamId}".`;
+    if (!s.rules.sources.preset) return `${seat.name}: preset teams aren't allowed in this match.`;
     const problem = teamRuleProblem(team.members.slice(0, s.units).map((m) => m.jobId), s.rules);
     if (problem) return `${seat.name}'s team (${team.name}) has ${problem}.`;
   }
@@ -219,11 +258,34 @@ export function buildVersusUnits(setup: VersusSetup, map: MapData, rng: () => nu
   const units: Unit[] = [];
   const pouches = setup.seats.map(() => suppliesFor(setup.rules));
   setup.seats.forEach((seat, si) => {
+    const control = seat.control === 'human' ? 'player' : 'enemy';
+    if (seat.custom) {
+      // A built team or a campaign squad (0.64.0): as it was made, at the match level unless it
+      // keeps its own; no veteran extras, it has what it learned
+      const { source, spec } = seat.custom;
+      spec.members.slice(0, setup.units).forEach((m, i) => {
+        const spot = zones[si][i];
+        if (!spot) return;
+        const level = source === 'campaign' && !setup.rules.levelSync ? m.level || setup.level : setup.level;
+        const u = memberToUnit(m, `s${si + 1}u${i + 1}`, control, level, spot.x, spot.z);
+        u.facing = faceMiddle(map, spot.x, spot.z);
+        u.alliance = sideKey(seat.side);
+        u.seat = si;
+        if (i === 0 && setup.victory === 'leader') u.leader = true;
+        applyRules(u, setup.rules, rng);
+        JobSystem.recalculateDerivedStats(u);
+        u.currentHp = u.maxHp;
+        u.currentMp = u.maxMp;
+        JobSystem.applyGearStatuses(u);
+        units.push(u);
+      });
+      return;
+    }
     const team = PRESET_TEAMS.find((t) => t.id === seat.teamId)!;
     team.members.slice(0, setup.units).forEach((m, i) => {
       const spot = zones[si][i];
       if (!spot) return; // a map too crowded for everyone: the seat fields fewer
-      const u = JobSystem.createUnit(`s${si + 1}u${i + 1}`, m.name, seat.control === 'human' ? 'player' : 'enemy', m.jobId, spot.x, spot.z, faceMiddle(map, spot.x, spot.z), setup.level);
+      const u = JobSystem.createUnit(`s${si + 1}u${i + 1}`, m.name, control, m.jobId, spot.x, spot.z, faceMiddle(map, spot.x, spot.z), setup.level);
       u.alliance = sideKey(seat.side);
       u.seat = si;
       if (i === 0 && setup.victory === 'leader') u.leader = true;
@@ -364,12 +426,18 @@ export function normalizeSetup(raw: unknown): VersusSetup | null {
   if (!Array.isArray(r.seats)) return null;
   const rs = normalizeRuleSet({ ...r, seats: r.seats.length, sides: r.seats.map((x) => (x as VersusSeat)?.side) });
   if (!rs) return null;
-  const seats = (r.seats as Partial<VersusSeat>[]).slice(0, rs.seats).map((x, i) => ({
-    name: typeof x?.name === 'string' && x.name.trim() ? x.name.trim().slice(0, 16) : `Player ${i + 1}`,
-    control: x?.control === 'ai' ? 'ai' as const : 'human' as const,
-    teamId: typeof x?.teamId === 'string' ? x.teamId : PRESET_TEAMS[0].id,
-    side: rs.sides[i]
-  }));
+  const seats = (r.seats as Partial<VersusSeat>[]).slice(0, rs.seats).map((x, i): VersusSeat => {
+    const spec = x?.custom ? normalizeTeam(x.custom.spec) : null;
+    const source = x?.custom?.source === 'campaign' ? 'campaign' : 'built';
+    const ref = typeof x?.custom?.ref === 'string' ? x.custom.ref : undefined;
+    return {
+      name: typeof x?.name === 'string' && x.name.trim() ? x.name.trim().slice(0, 16) : `Player ${i + 1}`,
+      control: x?.control === 'ai' ? 'ai' : 'human',
+      teamId: typeof x?.teamId === 'string' ? x.teamId : PRESET_TEAMS[0].id,
+      side: rs.sides[i],
+      ...(spec ? { custom: { source, spec, ...(ref ? { ref } : {}) } } : {})
+    };
+  });
   const setup: VersusSetup = { seats, mapId: rs.mapId, units: rs.units, level: rs.level, victory: rs.victory, rules: rs.rules };
   return validateSetup(setup) ? null : setup;
 }

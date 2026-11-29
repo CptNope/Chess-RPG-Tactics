@@ -69,7 +69,7 @@ The game's own page on [jeremyanderson.tech](https://jeremyanderson.tech/project
 - **Trials of the Zodiac:** endless seeded floors with rare gear and a Warden boss every fifth floor, plus New Game+.
 - **The Workshop:** sculpt terrain, place enemies and bosses, write the dialogue, paint burning ground, poison gas, healing springs and hidden traps, pick a goal (rout them, defeat the boss, survive N rounds, or hold the ground) and the weather, then play it or share it as a link. String your battles into a chain and share a whole mini campaign.
 - **Hand-made pixel art** in a 3D world: animated units, drawn portraits, and pixel spell effects that wrap the actual characters.
-- **Versus:** 2 to 4 players on one device, or you against AI seats. Pick from 8 preset teams, make it a 2v2, and play for last side standing or Checkmate: knock out their leader and the whole team leaves the field. Set every rule yourself (weather, round limits, banned jobs…) and share your rule set with a code.
+- **Versus:** 2 to 4 players on one device, or you against AI seats. Pick from 8 preset teams, make it a 2v2, and play for last side standing or Checkmate: knock out their leader and the whole team leaves the field. Set every rule yourself (weather, round limits, banned jobs…), build your own team to a JP budget or bring your campaign squad, and share rule sets and teams with a code.
 - **AUTO** lets the AI play a turn for you when you just want to watch it go.
 
 ### Play anywhere

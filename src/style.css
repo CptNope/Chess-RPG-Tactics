@@ -2566,3 +2566,25 @@ body.versus-match #btn-save-game,
 body.versus-match #btn-difficulty,
 body.versus-match #btn-workshop,
 body.versus-match #system-menu .menu-field:has(#map-select) { display: none; }
+
+/* The Team Builder (0.64.0) */
+.tb { display: flex; flex-direction: column; gap: 10px; }
+.tb-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.tb-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; background: #0d1729; border: 1px solid var(--panel-border); border-left: 4px solid #22c55e; border-radius: 3px; }
+.tb-card.invalid { border-left-color: #b45309; }
+.tb-card h3 { margin: 0; font-family: var(--font-pixel); font-size: calc(10px * var(--ts)); color: var(--gold); }
+.tb-tabs { flex-wrap: wrap; }
+.tb-tabs .ws-btn { flex: 0 1 auto; }
+.tb-member { display: flex; flex-direction: column; gap: 10px; padding: 10px; background: #0d1729; border: 1px solid var(--panel-border); border-radius: 3px; }
+.tb-budget { font-family: var(--font-retro); font-size: calc(18px * var(--ts)); color: #86efac; }
+.tb-budget.over { color: #fca5a5; }
+.tb-section summary { cursor: pointer; font-family: var(--font-pixel); font-size: calc(8px * var(--ts)); color: var(--text-muted); padding: 4px 0; }
+.tb-jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px; margin-top: 6px; }
+.tb-job { display: grid; grid-template-columns: 1fr auto auto auto auto; gap: 4px; align-items: center; padding: 3px 6px; border: 1px solid #1e3352; border-radius: 3px; font-family: var(--font-retro); font-size: calc(15px * var(--ts)); }
+.tb-job.main { border-color: var(--gold); }
+.tb-job.locked { opacity: 0.6; }
+.tb-job .ws-btn { min-height: 26px; padding: 2px 7px; }
+.tb-job-lv { color: var(--text-muted); font-size: calc(14px * var(--ts)); }
+.tb-abilities { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.tb-ab { font-size: calc(15px * var(--ts)); }
+.tb-issues { margin: 0; padding-left: 18px; color: #fdba74; font-family: var(--font-retro); font-size: calc(16px * var(--ts)); }
