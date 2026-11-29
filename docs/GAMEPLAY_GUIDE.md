@@ -355,6 +355,16 @@ Press **H**, the **?** button, or **View/Back** on a controller in-game for the 
   - **Weather and length:** the weather, and a round limit, after which the side with the biggest share of its HP left wins.
   - **First turns:** by speed, or shuffled.
   - **Team limits:** how many of one job a team may field, and banned jobs. If a team breaks them, the Start button tells you whose.
+- **Your own team** (0.64).
+  - **Team Builder…** on the versus screen builds one of up to five, the campaign's way:
+    - Put JP into a job (−/+ 50, or **Lv+** for the next level) to raise it and open the jobs after it.
+    - Learn that job's abilities with its JP.
+    - Choose the secondary skillset, reaction, support and movement.
+    - Buy gear.
+  - The match's rules set the budgets: 1,500 JP a unit and 3,000 gil a team by default. A Dragoon pays for the Squire and Knight levels on the way, so specialists cost depth.
+  - Your teams stay in this browser. **Share code** gives a code to send, and **Use a team code** adds one.
+  - A preset knows every move of its jobs, so a team built on the default budget is the underdog against one. Raise the budget, or turn presets off, for an even fight.
+- **Your campaign squad.** Pick "Squad from save slot N" as a seat's team: the party you picked last comes first, with everything it has learned and wears. It plays at the match's level unless you turn level sync off. Nothing that happens in the match goes back to the save.
 - **Saving and sharing rules.** **Save rule set** keeps your setup's rules under a name, next to the presets. **Share code** gives you a code to send a friend; **Use a code** (or opening a shared link) plays under it. Names and teams stay as you set them.
 - **What carries over.** Nothing. Each player shares 2 Potions and a Phoenix Feather; nobody earns EXP or JP, stolen gear goes back at the end, and the match isn't saved. Your campaign is exactly as you left it.
 

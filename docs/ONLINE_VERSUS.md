@@ -2,7 +2,7 @@
 
 A plan for **2 to 4 players battling each other online**. Each player brings their campaign squad, a preset team, or a team built on a fixed JP budget. The server runs on Cloudflare.
 
-> **Status: V1 shipped, V2 under way.** Hot-seat versus shipped in 0.62 ([ADR 0067](adr/0067-hot-seat-versus.md)), on the engine groundwork from 0.41 and 0.44. Rule sets (the first half of V2) shipped in 0.63 ([ADR 0068](adr/0068-versus-rule-sets.md)); the Team Builder is next, then V3 (online duels). This page is a proposal; once a part ships, its design decision becomes an ADR and this page is updated.
+> **Status: V1 and V2 shipped.** Hot-seat versus shipped in 0.62 ([ADR 0067](adr/0067-hot-seat-versus.md)), on the engine groundwork from 0.41 and 0.44. Rule sets (0.63, [ADR 0068](adr/0068-versus-rule-sets.md)) and the Team Builder (0.64, [ADR 0069](adr/0069-team-builder.md)) complete V2. Next is V3 (online duels). This page is a proposal; once a part ships, its design decision becomes an ADR and this page is updated.
 
 ---
 
@@ -235,7 +235,7 @@ flowchart LR
 | **0.41** | **Groundwork 1** | `isFoe` / `isAlly`; a seeded RNG per battle; `BattleRules`; `resolveAction` in `src/core`, used by `main.ts` (which only presents) and by the balance sim. No visible change. **Test:** the same seed resolves an action the same way | M |
 | **0.44** | **Groundwork 2** | Turn start (calls, encores, poison), end of turn and victory in `src/core/Battle.ts`; `apply(intent)` with `check`, and an event log; the balance sim on the engine. **Test:** a recorded battle replayed from its seed and intents gives the same events | L |
 | **0.62 (V1)** | **Hot-seat versus** (done, [ADR 0067](adr/0067-hot-seat-versus.md)) | "Versus" on the title screen: 2–4 players on one device, 8 preset teams, 5 preset rule sets, AI seats, sides for 2v2. Seat rings and colours, a "pass the device" screen, last side standing or Leader (Checkmate). Every story map works: zones are worked out per map | M |
-| **0.63 + next (V2)** | **Team Builder and rule sets** (rule sets done in 0.63, [ADR 0068](adr/0068-versus-rule-sets.md)) | Build teams to a budget; preset teams in the same format; export a campaign squad; the rule-set editor; team and rule codes to save and share; `validateTeam` and `validateRules` with tests for every rule | M |
+| **0.63–0.64 (V2)** | **Team Builder and rule sets** (done: [ADR 0068](adr/0068-versus-rule-sets.md), [ADR 0069](adr/0069-team-builder.md)) | Build teams to a budget; preset teams in the same format; export a campaign squad; the rule-set editor; team and rule codes to save and share; `validateTeam` and `validateRules` with tests for every rule | M |
 | **V3** | **Online duels** | Groundwork part 3 first (the game drives its turns from the engine's events). `server/` folder: Worker + Room Durable Object (`wrangler`), deployed by a GitHub Action. Create/join by code, lobby, ready check, turn timer by alarm, rejoin by token, version check. Two players | L |
 | **V4** | **Up to four online** | Free-for-all, alliances and AI seats online; AUTO on timeout and disconnect; forfeits | M |
 | **V5** | **Polish** | Rematch; match summary; replays (the action log, downloadable, played back with the engine); rate limits and name filtering. Maybe a quick-match queue (one more Durable Object) | M |

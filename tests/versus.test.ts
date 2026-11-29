@@ -7,7 +7,7 @@ import { CombatEngine } from '../src/core/CombatEngine';
 import { JobSystem } from '../src/core/JobSystem';
 import { isAlly, isFoe } from '../src/core/Sides';
 import {
-  buildVersusUnits, DEFAULT_RULES, faceMiddle, suppliesFor, pickMap, retireLeaderless, validateSetup, versusOutcome, versusZones, VERSUS_RULES, VersusSetup
+  buildVersusUnits, DEFAULT_RULES, defaultRules, faceMiddle, suppliesFor, pickMap, retireLeaderless, validateSetup, versusOutcome, versusZones, VERSUS_RULES, VersusSetup
 } from '../src/core/Versus';
 import { MAPS } from '../src/data/maps';
 import { JOBS } from '../src/data/jobs';
@@ -20,7 +20,7 @@ const setup = (over: Partial<VersusSetup> = {}): VersusSetup => ({
     { name: 'Ana', control: 'human', teamId: 'hearth', side: 0 },
     { name: 'Ben', control: 'ai', teamId: 'raiders', side: 1 }
   ],
-  mapId: 'river_ruins', units: 4, level: 8, victory: 'last', rules: { ...DEFAULT_RULES, bannedJobs: [] }, ...over
+  mapId: 'river_ruins', units: 4, level: 8, victory: 'last', rules: defaultRules(), ...over
 });
 
 const pairs = (): VersusSetup => setup({

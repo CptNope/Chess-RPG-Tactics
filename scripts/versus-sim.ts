@@ -13,7 +13,7 @@ import { BattleGrid } from '../src/core/Grid';
 import { Battle, Decide, runBattle } from '../src/core/Battle';
 import { seededRng } from '../src/core/Rng';
 import { planTurn } from '../src/core/EnemyAI';
-import { buildVersusUnits, DEFAULT_RULES, VERSUS_RULES, VersusSetup, VersusVictory } from '../src/core/Versus';
+import { buildVersusUnits, DEFAULT_RULES, defaultRules, VERSUS_RULES, VersusSetup, VersusVictory } from '../src/core/Versus';
 import { MAPS } from '../src/data/maps';
 import { PRESET_TEAMS, VERSUS_MAP_IDS } from '../src/data/versus';
 
@@ -31,7 +31,7 @@ function play(teams: string[], sides: number[]): number {
   const mapId = VERSUS_MAP_IDS[mapTurn++ % VERSUS_MAP_IDS.length];
   const setup: VersusSetup = {
     seats: teams.map((teamId, i) => ({ name: `P${i + 1}`, control: 'ai', teamId, side: sides[i] })),
-    mapId, units: UNITS, level: LEVEL, victory: VICTORY, rules: { ...DEFAULT_RULES, bannedJobs: [] }
+    mapId, units: UNITS, level: LEVEL, victory: VICTORY, rules: defaultRules()
   };
   const map = MAPS[mapId]();
   const grid = new BattleGrid(map);
