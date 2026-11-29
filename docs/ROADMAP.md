@@ -79,6 +79,7 @@ timeline
         0.58.0 : Knights move 4
         0.59.0 : Aiming grand summons
         0.60.0 : The Aeromancer and knockback (26 jobs)
+        0.61.0 : Shoves
 ```
 
 | Version | Theme | Highlights |
@@ -91,6 +92,7 @@ timeline
 | 0.8 | Play anywhere | Responsive HUD; mouse, keyboard, touch, pen and controller |
 | 0.8.1 | Documentation | Rewritten guides, roadmap, generated content reference, docs check in CI |
 | 0.9 | Own it, polish it | Original names, MIT license, lighting/sky/water/torches/bloom, quality tiers, merged terrain |
+| 0.61 | Shoves | Shield Bash, Wing Gust and Tail Lash knock their targets back, as they always said; Chapter V retuned through Shield Bash power |
 | 0.60 | The Aeromancer | A new advanced job (Black Mage 3 + Time Weaver 2; 26 jobs) whose wind throws and pulls units into walls, off ledges, onto traps and burning ground; knockback for the whole engine |
 | 0.59 | Aiming grand summons | Summoners call a grand summon only where foes can't step out of it, and strike now otherwise: duels 12% → 30% |
 | 0.58 | Knights move 4 | The weakest front-line job (28%) now moves 4 and sits mid-pack (47%); the Bandit Chief down a level; AUTO paces itself toward a hold zone |
@@ -148,7 +150,7 @@ timeline
 
 ## 2. Now / Next / Later
 
-*Reviewed for 0.60.0. The game now has a three-act campaign across two world maps, side battles, a market, items, mastery, difficulty, save slots and an installable offline build; most of what's left is depth for players who stay, and checks only a person can make.*
+*Reviewed for 0.61.0. The game now has a three-act campaign across two world maps, side battles, a market, items, mastery, difficulty, save slots and an installable offline build; most of what's left is depth for players who stay, and checks only a person can make.*
 
 ```mermaid
 flowchart LR
@@ -183,7 +185,7 @@ flowchart LR
 | **Install the app and play offline** | 0.19's offline build was tested in headless Chrome only | S | Android Chrome (Install app), iPhone Safari (Share → Add to Home Screen), desktop Chrome/Edge |
 | **Devlog and store update** | Devlogs for 0.13 to 0.23 are posted; 0.24's summons need one, with a clip | S | A short GIF of a grand summon would show the job best |
 
-### Next (0.61 –): new jobs and balance
+### Next (0.62 –): new jobs and balance
 
 The engine groundwork is done (0.41, 0.44) and the chapters had a balance pass on it (0.45). The Dark Knight (0.46) and the Shaman (0.47) came next, tuned with a like-for-like sweep (`SWAP=p1:<job>` for melee, `p3` for the back line). Totems (0.47) let tiles carry effects, 0.48 put hazards and hold zones on maps, 0.49 added traps hidden from the other side, 0.50 let spells burn, douse and poison the ground, 0.51 brought monsters that make it and thrive on it, the Necromancer (0.52) put the fallen back to work, 0.53 brought hazards, a hold and traps into the story, the Sapper (0.54) changes the map's shape, weather (0.55) changes the elements and the ground, and 0.56 gave every later chapter ground of its own.
 
