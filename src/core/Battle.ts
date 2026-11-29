@@ -34,7 +34,7 @@ import { JobSystem } from './JobSystem';
 export interface BattleOutcome {
   /** The side that won, or null if nobody is left. */
   winner: string | null;
-  reason: 'rout' | 'boss' | 'survive' | 'hold' | 'wiped' | 'leader';
+  reason: 'rout' | 'boss' | 'survive' | 'hold' | 'wiped' | 'leader' | 'rounds';
 }
 
 /**
@@ -147,6 +147,8 @@ export interface BattleSetup {
   hero?: string;
   /** A versus match (0.62.0): no hero side; the last side standing wins, or the last with its leader. */
   versus?: VersusVictory;
+  /** A versus match's round cap (0.63.0): past it, the side with the most HP left wins. */
+  roundCap?: number;
   /** Where a caster's supplies come from. */
   pouchOf?: (caster: Unit) => Record<string, number> | undefined;
 }
@@ -175,6 +177,7 @@ export class Battle {
   readonly zone: Set<string>;
   private readonly hero: string;
   private readonly versus?: VersusVictory;
+  private readonly roundCap: number;
   private over: BattleOutcome | null = null;
 
   constructor(setup: BattleSetup) {
@@ -185,6 +188,7 @@ export class Battle {
     this.objective = setup.objective;
     this.hero = setup.hero || 'player';
     this.versus = setup.versus;
+    this.roundCap = setup.roundCap || 0;
     this.ctx = {
       units: this.units, grid: this.grid, rng: seededRng(setup.seed), rules: setup.rules,
       pouchOf: setup.pouchOf || ((c) => c.pouch)
@@ -216,8 +220,10 @@ export class Battle {
   private versusEnd(): BattleOutcome | null {
     const out = retireLeaderless(this.units, this.versus!);
     for (const seat of out) this.events.push({ t: 'retire', seat });
-    const v = versusOutcome(this.units);
-    return v ? { winner: v.winner, reason: this.versus === 'leader' ? 'leader' : 'rout' } : null;
+    const v = versusOutcome(this.units, this.rounds.round, this.roundCap);
+    if (!v) return null;
+    const called = this.roundCap > 0 && this.rounds.round > this.roundCap && new Set(this.units.filter((u) => !u.isDead).map(allianceOf)).size > 1;
+    return { winner: v.winner, reason: called ? 'rounds' : this.versus === 'leader' ? 'leader' : 'rout' };
   }
 
   private act(kind: 'call' | 'encore' | 'act', unit: Unit, ability: Ability, x: number, z: number, opts = {}): ActionEnd {

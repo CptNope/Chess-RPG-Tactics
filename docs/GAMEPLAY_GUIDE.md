@@ -349,6 +349,13 @@ Press **H**, the **?** button, or **View/Back** on a controller in-game for the 
 - **Winning.** *Last standing*: the last side with anyone up wins. *Leader*: each team's first unit leads it (♛). When a leader falls, its whole team leaves the field and can't be raised, so guard yours and hunt theirs.
 - **Passing the device.** When a turn goes to another person, a screen covers the board until they press **Ready**. A Ranger's traps are drawn only for the side holding the device, so hand it over before you look.
 - **Telling sides apart.** Rings under the units and edges on their HP bars show each player's colour (blue, red, green, gold), with the seat number beside the bar. The turn order and the unit card name the player.
+- **More rules** (0.63).
+  - **Supplies:** 0–10 each, a third of them Phoenix Feathers.
+  - **On or off:** raising the fallen, grand summons and signatures.
+  - **Weather and length:** the weather, and a round limit, after which the side with the biggest share of its HP left wins.
+  - **First turns:** by speed, or shuffled.
+  - **Team limits:** how many of one job a team may field, and banned jobs. If a team breaks them, the Start button tells you whose.
+- **Saving and sharing rules.** **Save rule set** keeps your setup's rules under a name, next to the presets. **Share code** gives you a code to send a friend; **Use a code** (or opening a shared link) plays under it. Names and teams stay as you set them.
 - **What carries over.** Nothing. Each player shares 2 Potions and a Phoenix Feather; nobody earns EXP or JP, stolen gear goes back at the end, and the match isn't saved. Your campaign is exactly as you left it.
 
 ---

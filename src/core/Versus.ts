@@ -7,13 +7,15 @@
  * `alliance` says which side it fights for (core/Sides.ts). `seat` says whose it is, for its
  * colour, its supplies and whose turn to hand the device to.
  */
-import type { FacingDirection, TileData, Unit } from './types';
+import type { Ability, FacingDirection, TileData, Unit } from './types';
+import { WEATHER_KINDS, WeatherKind } from './Weather';
 import type { MapData } from '../data/maps';
 import type { BattleRules } from './Rules';
 import { JobSystem } from './JobSystem';
 import { allianceOf } from './Sides';
 import { JOBS } from '../data/jobs';
-import { PRESET_TEAMS, VERSUS_MAP_IDS, VERSUS_SUPPLIES } from '../data/versus';
+import { PRESET_TEAMS, VERSUS_MAP_IDS } from '../data/versus';
+import { SIGNATURES } from '../data/signatures';
 
 export type VersusVictory = 'last' | 'leader';
 export type SeatControl = 'human' | 'ai';
@@ -27,6 +29,41 @@ export interface VersusSeat {
   side: number;
 }
 
+export type DupeRule = 'any' | 'two' | 'unique';
+export type WeatherRule = 'none' | WeatherKind | 'random';
+
+/**
+ * A match's rules beyond who sits where (0.63.0, ADR 0068): one object, so a new setting is one
+ * field plus the code that honours it. Saved with the setup, shared as a rule code (`#r=`).
+ */
+export interface MatchRules {
+  /** Supplies per player, shared by its units: a third of them Phoenix Feathers (none without raising). */
+  supplies: number;
+  /** Raising the fallen: revive spells, Rebirth and Phoenix Feathers. */
+  raise: boolean;
+  /** Grand summons (abilities that charge a turn). */
+  summons: boolean;
+  /** Master signatures (from mastered jobs: built and campaign teams). */
+  signatures: boolean;
+  weather: WeatherRule;
+  /** Rounds before the match is called: 0 for none. Then the side with the most of its HP left wins. */
+  roundCap: number;
+  /** Normal: every unit starts at CT 0. Random: 0 to 60, so speed alone doesn't decide who goes first. */
+  startCt: 'normal' | 'random';
+  /** Jobs no team may field. */
+  bannedJobs: string[];
+  /** How many of one job a team may field. */
+  dupes: DupeRule;
+}
+
+export const DEFAULT_RULES: Readonly<MatchRules> = Object.freeze({
+  supplies: 3, raise: true, summons: true, signatures: true, weather: 'none', roundCap: 0, startCt: 'normal', bannedJobs: [], dupes: 'any'
+});
+
+export const MAX_SUPPLIES = 10;
+export const ROUND_CAPS = [0, 10, 15, 20, 25, 30, 40, 50];
+export const WEATHER_RULES: WeatherRule[] = ['none', ...WEATHER_KINDS, 'random'];
+
 export interface VersusSetup {
   seats: VersusSeat[];
   /** A map id, or 'random'. */
@@ -35,6 +72,64 @@ export interface VersusSetup {
   units: number;
   level: number;
   victory: VersusVictory;
+  rules: MatchRules;
+}
+
+/** Rules read from storage or a code: unknown fields dropped, bad values back to the default. */
+export function normalizeRules(raw: unknown): MatchRules {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const bool = (k: keyof MatchRules) => (typeof r[k] === 'boolean' ? r[k] as boolean : DEFAULT_RULES[k] as boolean);
+  const int = (k: keyof MatchRules, min: number, max: number) => {
+    const n = Number(r[k]);
+    return Number.isInteger(n) && n >= min && n <= max ? n : DEFAULT_RULES[k] as number;
+  };
+  return {
+    supplies: int('supplies', 0, MAX_SUPPLIES),
+    raise: bool('raise'),
+    summons: bool('summons'),
+    signatures: bool('signatures'),
+    weather: WEATHER_RULES.includes(r.weather as WeatherRule) ? r.weather as WeatherRule : DEFAULT_RULES.weather,
+    roundCap: ROUND_CAPS.includes(Number(r.roundCap)) ? Number(r.roundCap) : DEFAULT_RULES.roundCap,
+    startCt: r.startCt === 'random' ? 'random' : 'normal',
+    bannedJobs: Array.isArray(r.bannedJobs) ? [...new Set(r.bannedJobs.filter((j): j is string => typeof j === 'string' && !!JOBS[j] && !JOBS[j].monster))].sort() : [],
+    dupes: r.dupes === 'two' || r.dupes === 'unique' ? r.dupes : 'any'
+  };
+}
+
+/** A team's job line-up against the rules: why it can't play, or null. */
+export function teamRuleProblem(jobs: string[], rules: MatchRules): string | null {
+  const banned = jobs.find((j) => rules.bannedJobs.includes(j));
+  if (banned) {
+    const name = JOBS[banned]?.name || banned;
+    return `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}, which is banned`;
+  }
+  const cap = rules.dupes === 'unique' ? 1 : rules.dupes === 'two' ? 2 : Infinity;
+  const counts = new Map<string, number>();
+  for (const j of jobs) counts.set(j, (counts.get(j) || 0) + 1);
+  const over = [...counts].find(([, n]) => n > cap);
+  if (over) return `more than ${cap === 1 ? 'one' : 'two'} ${JOBS[over[0]]?.name || over[0]}${cap === 1 ? '' : 's'}`;
+  return null;
+}
+
+/** What each player starts with: a third Phoenix Feathers (none without raising), the rest Potions. */
+export function suppliesFor(rules: MatchRules): Record<string, number> {
+  const feathers = rules.raise ? Math.floor(rules.supplies / 3) : 0;
+  const out: Record<string, number> = {};
+  if (rules.supplies - feathers > 0) out.potion = rules.supplies - feathers;
+  if (feathers > 0) out.phoenix_feather = feathers;
+  return out;
+}
+
+/** The match's weather: none, the one picked, or one rolled with the match's dice. */
+export function pickWeather(rule: WeatherRule, rng: () => number): WeatherKind | undefined {
+  if (rule === 'none') return undefined;
+  if (rule === 'random') return WEATHER_KINDS[Math.floor(rng() * WEATHER_KINDS.length)];
+  return rule;
+}
+
+/** True when the rules take this ability away for the match. */
+export function ruledOut(a: Ability, rules: MatchRules): boolean {
+  return (!rules.raise && !!(a.revive || a.rebirth)) || (!rules.summons && !!a.charge);
 }
 
 /** Versus never changes a save: nobody earns JP or EXP. */
@@ -58,7 +153,12 @@ export function validateSetup(s: VersusSetup): string | null {
   if (s.seats.length < MIN_SEATS || s.seats.length > MAX_SEATS) return `A match needs ${MIN_SEATS} to ${MAX_SEATS} players.`;
   if (new Set(s.seats.map((x) => x.side)).size < 2) return 'Everyone is on the same side.';
   if (!s.seats.some((x) => x.control === 'human')) return 'At least one seat needs a person.';
-  for (const seat of s.seats) if (!PRESET_TEAMS.some((t) => t.id === seat.teamId)) return `Unknown team "${seat.teamId}".`;
+  for (const seat of s.seats) {
+    const team = PRESET_TEAMS.find((t) => t.id === seat.teamId);
+    if (!team) return `Unknown team "${seat.teamId}".`;
+    const problem = teamRuleProblem(team.members.slice(0, s.units).map((m) => m.jobId), s.rules);
+    if (problem) return `${seat.name}'s team (${team.name}) has ${problem}.`;
+  }
   if (s.mapId !== 'random' && !VERSUS_MAP_IDS.includes(s.mapId)) return `Unknown map "${s.mapId}".`;
   if (!Number.isInteger(s.units) || s.units < 1 || s.units > MAX_UNITS) return `Units per player: 1 to ${MAX_UNITS}.`;
   if (!Number.isInteger(s.level) || s.level < MIN_LEVEL || s.level > MAX_LEVEL) return `Level: ${MIN_LEVEL} to ${MAX_LEVEL}.`;
@@ -114,10 +214,10 @@ export function faceMiddle(map: MapData, x: number, z: number): FacingDirection 
  * summons from level 6) and from level 4 has its job's veteran reaction and support, as enemies
  * of that level do in the campaign. Each seat shares one pouch of supplies.
  */
-export function buildVersusUnits(setup: VersusSetup, map: MapData): { units: Unit[]; pouches: Record<string, number>[] } {
+export function buildVersusUnits(setup: VersusSetup, map: MapData, rng: () => number = () => 0): { units: Unit[]; pouches: Record<string, number>[] } {
   const zones = versusZones(map, setup.seats.length, setup.units);
   const units: Unit[] = [];
-  const pouches = setup.seats.map(() => ({ ...VERSUS_SUPPLIES }));
+  const pouches = setup.seats.map(() => suppliesFor(setup.rules));
   setup.seats.forEach((seat, si) => {
     const team = PRESET_TEAMS.find((t) => t.id === seat.teamId)!;
     team.members.slice(0, setup.units).forEach((m, i) => {
@@ -129,6 +229,7 @@ export function buildVersusUnits(setup: VersusSetup, map: MapData): { units: Uni
       if (i === 0 && setup.victory === 'leader') u.leader = true;
       for (const a of JOBS[m.jobId].abilities) if (a.type === 'action' && !(a.charge && setup.level < 6)) u.unlockedAbilities[a.id] = true;
       JobSystem.equipVeteranPassives(u);
+      applyRules(u, setup.rules, rng);
       JobSystem.recalculateDerivedStats(u);
       u.currentHp = u.maxHp;
       u.currentMp = u.maxMp;
@@ -137,6 +238,16 @@ export function buildVersusUnits(setup: VersusSetup, map: MapData): { units: Uni
     });
   });
   return { units, pouches };
+}
+
+/**
+ * What the rules take from a unit for the match (0.63.0): raising, grand summons, its signatures.
+ * With a random start its CT is rolled, so speed alone doesn't decide who moves first.
+ */
+export function applyRules(u: Unit, rules: MatchRules, rng: () => number): void {
+  for (const job of Object.values(JOBS)) for (const a of job.abilities) if (u.unlockedAbilities[a.id] && ruledOut(a, rules)) delete u.unlockedAbilities[a.id];
+  if (!rules.signatures) u.usedSignatures = Object.values(SIGNATURES).map((a) => a.id);
+  if (rules.startCt === 'random') u.ct = Math.floor(rng() * 61);
 }
 
 /**
@@ -171,10 +282,20 @@ export interface VersusOutcome {
 }
 
 /** Who has won a match: the last side with anyone standing. Null while it goes on. */
-export function versusOutcome(units: readonly Unit[]): VersusOutcome | null {
+export function versusOutcome(units: readonly Unit[], round = 0, roundCap = 0): VersusOutcome | null {
   const standing = new Set(units.filter((u) => !u.isDead && !u.tamed).map(allianceOf));
-  if (standing.size > 1) return null;
-  const winner = standing.size ? [...standing][0] : null;
+  let winner: string | null;
+  if (standing.size > 1) {
+    // Past the round cap (0.63.0): the side with the biggest share of its HP left wins; a tie is a draw
+    if (!roundCap || round <= roundCap) return null;
+    const share = [...standing].map((side) => {
+      const own = units.filter((u) => u.seat !== undefined && sideOfSeat(units, u.seat) === side && !u.thrall);
+      return { side, share: own.reduce((t, u) => t + (u.isDead ? 0 : u.currentHp), 0) / Math.max(1, own.reduce((t, u) => t + u.maxHp, 0)) };
+    }).sort((a, b) => b.share - a.share);
+    winner = share.length > 1 && share[0].share - share[1].share < 1e-9 ? null : share[0].side;
+  } else {
+    winner = standing.size ? [...standing][0] : null;
+  }
   const all = [...new Set(units.map((u) => u.seat).filter((s): s is number => s !== undefined))];
   const seats = winner ? all.filter((s) => sideOfSeat(units, s) === winner).sort((a, b) => a - b) : [];
   return { winner, seats };
@@ -184,4 +305,71 @@ export function versusOutcome(units: readonly Unit[]): VersusOutcome | null {
 function sideOfSeat(units: readonly Unit[], seat: number): string | undefined {
   const u = units.find((x) => x.seat === seat);
   return u ? allianceOf(u.thrall ?? u) : undefined;
+}
+
+/**
+ * A rule set (0.63.0): everything about a match except who plays it. Players save their own and
+ * share them as a code (`#r=`); the presets in data/versus.ts are rule sets too.
+ */
+export interface RuleSet {
+  seats: number;
+  /** Side per seat. */
+  sides: number[];
+  units: number;
+  level: number;
+  victory: VersusVictory;
+  mapId: string;
+  rules: MatchRules;
+}
+
+export function ruleSetOf(s: VersusSetup): RuleSet {
+  return { seats: s.seats.length, sides: s.seats.map((x) => x.side), units: s.units, level: s.level, victory: s.victory, mapId: s.mapId, rules: { ...s.rules, bannedJobs: [...s.rules.bannedJobs] } };
+}
+
+/** A setup played under a rule set: names, teams and who plays each seat stay; new seats join as the AI. */
+export function withRuleSet(s: VersusSetup, rs: RuleSet, newSeat: (i: number) => VersusSeat): VersusSetup {
+  return {
+    seats: rs.sides.map((side, i) => ({ ...(s.seats[i] || newSeat(i)), side })),
+    mapId: rs.mapId, units: rs.units, level: rs.level, victory: rs.victory, rules: normalizeRules(rs.rules)
+  };
+}
+
+const clampInt = (v: unknown, min: number, max: number, dflt: number) => {
+  const n = Number(v);
+  return Number.isInteger(n) ? Math.max(min, Math.min(max, n)) : dflt;
+};
+
+/** A rule set read from a code or storage, or null when it can't be one. */
+export function normalizeRuleSet(raw: unknown): RuleSet | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const seats = clampInt(r.seats, MIN_SEATS, MAX_SEATS, 2);
+  const sides = Array.isArray(r.sides) ? r.sides.slice(0, seats).map((x) => clampInt(x, 0, MAX_SEATS - 1, 0)) : [];
+  while (sides.length < seats) sides.push(sides.length);
+  if (new Set(sides).size < 2) return null;
+  return {
+    seats, sides,
+    units: clampInt(r.units, 1, MAX_UNITS, 4),
+    level: clampInt(r.level, MIN_LEVEL, MAX_LEVEL, 8),
+    victory: r.victory === 'leader' ? 'leader' : 'last',
+    mapId: typeof r.mapId === 'string' && (r.mapId === 'random' || VERSUS_MAP_IDS.includes(r.mapId)) ? r.mapId : 'random',
+    rules: normalizeRules(r.rules)
+  };
+}
+
+/** A whole setup read from storage, or null. Setups saved before rules existed get the defaults. */
+export function normalizeSetup(raw: unknown): VersusSetup | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (!Array.isArray(r.seats)) return null;
+  const rs = normalizeRuleSet({ ...r, seats: r.seats.length, sides: r.seats.map((x) => (x as VersusSeat)?.side) });
+  if (!rs) return null;
+  const seats = (r.seats as Partial<VersusSeat>[]).slice(0, rs.seats).map((x, i) => ({
+    name: typeof x?.name === 'string' && x.name.trim() ? x.name.trim().slice(0, 16) : `Player ${i + 1}`,
+    control: x?.control === 'ai' ? 'ai' as const : 'human' as const,
+    teamId: typeof x?.teamId === 'string' ? x.teamId : PRESET_TEAMS[0].id,
+    side: rs.sides[i]
+  }));
+  const setup: VersusSetup = { seats, mapId: rs.mapId, units: rs.units, level: rs.level, victory: rs.victory, rules: rs.rules };
+  return validateSetup(setup) ? null : setup;
 }

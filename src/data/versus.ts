@@ -7,7 +7,7 @@
  * has one, since the Checkmate sims showed a frail leader decides the match (ADR 0067). No team has a
  * Beast Tamer or a monster: taming switches a unit's side for good, which versus leaves for later.
  */
-import type { VersusVictory } from '../core/Versus';
+import type { MatchRules, VersusVictory } from '../core/Versus';
 
 export interface PresetMember {
   name: string;
@@ -89,9 +89,6 @@ export const VERSUS_MAP_IDS = [
   'stormbreak_cape', 'saltglass_shore', 'frostfang_pass', 'drowned_city', 'cinder_caldera'
 ];
 
-/** What each player starts a match with, to share among their units. */
-export const VERSUS_SUPPLIES: Record<string, number> = { potion: 2, phoenix_feather: 1 };
-
 export interface VersusPreset {
   id: string;
   name: string;
@@ -102,13 +99,16 @@ export interface VersusPreset {
   units: number;
   level: number;
   victory: VersusVictory;
+  /** Rules that differ from the defaults (0.63.0). */
+  rules?: Partial<MatchRules>;
 }
 
-/** The preset rule sets (V1); the rule-set editor comes with the Team Builder (V2). */
+/** The preset rule sets. Players can save and share their own (0.63.0). */
 export const VERSUS_PRESETS: VersusPreset[] = [
   { id: 'duel', name: 'Classic duel', blurb: '1 v 1, four units each, last side standing.', seats: 2, sides: [0, 1], units: 4, level: 8, victory: 'last' },
   { id: 'checkmate', name: 'Checkmate', blurb: '1 v 1: KO the other side’s leader (its first unit) to win.', seats: 2, sides: [0, 1], units: 4, level: 8, victory: 'leader' },
   { id: 'brawl', name: 'Four-way brawl', blurb: 'Everyone for themselves, three units each.', seats: 4, sides: [0, 1, 2, 3], units: 3, level: 8, victory: 'last' },
   { id: 'pairs', name: 'Two on two', blurb: 'Bottom corners against top corners, three units each.', seats: 4, sides: [0, 1, 1, 0], units: 3, level: 8, victory: 'last' },
-  { id: 'skirmish', name: 'Low-level scramble', blurb: '1 v 1 at level 4: few tricks, every hit counts.', seats: 2, sides: [0, 1], units: 4, level: 4, victory: 'last' }
+  { id: 'skirmish', name: 'Low-level scramble', blurb: '1 v 1 at level 4: few tricks, every hit counts.', seats: 2, sides: [0, 1], units: 4, level: 4, victory: 'last' },
+  { id: 'blitz', name: 'Blitz', blurb: '1 v 1, no raising, random turn order, called after 15 rounds: most HP left wins.', seats: 2, sides: [0, 1], units: 4, level: 8, victory: 'last', rules: { raise: false, startCt: 'random', roundCap: 15 } }
 ];

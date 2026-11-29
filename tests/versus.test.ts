@@ -7,12 +7,12 @@ import { CombatEngine } from '../src/core/CombatEngine';
 import { JobSystem } from '../src/core/JobSystem';
 import { isAlly, isFoe } from '../src/core/Sides';
 import {
-  buildVersusUnits, faceMiddle, pickMap, retireLeaderless, validateSetup, versusOutcome, versusZones, VERSUS_RULES, VersusSetup
+  buildVersusUnits, DEFAULT_RULES, faceMiddle, suppliesFor, pickMap, retireLeaderless, validateSetup, versusOutcome, versusZones, VERSUS_RULES, VersusSetup
 } from '../src/core/Versus';
 import { MAPS } from '../src/data/maps';
 import { JOBS } from '../src/data/jobs';
 import { CONSUMABLES } from '../src/data/consumables';
-import { PRESET_TEAMS, VERSUS_MAP_IDS, VERSUS_PRESETS, VERSUS_SUPPLIES } from '../src/data/versus';
+import { PRESET_TEAMS, VERSUS_MAP_IDS, VERSUS_PRESETS } from '../src/data/versus';
 import { seededRng } from '../src/core/Rng';
 
 const setup = (over: Partial<VersusSetup> = {}): VersusSetup => ({
@@ -20,7 +20,7 @@ const setup = (over: Partial<VersusSetup> = {}): VersusSetup => ({
     { name: 'Ana', control: 'human', teamId: 'hearth', side: 0 },
     { name: 'Ben', control: 'ai', teamId: 'raiders', side: 1 }
   ],
-  mapId: 'river_ruins', units: 4, level: 8, victory: 'last', ...over
+  mapId: 'river_ruins', units: 4, level: 8, victory: 'last', rules: { ...DEFAULT_RULES, bannedJobs: [] }, ...over
 });
 
 const pairs = (): VersusSetup => setup({
@@ -49,7 +49,7 @@ describe('versus setup', () => {
     for (const p of VERSUS_PRESETS) {
       const s = setup({
         seats: p.sides.map((side, i) => ({ name: `P${i}`, control: 'human' as const, teamId: PRESET_TEAMS[i].id, side })),
-        units: p.units, level: p.level, victory: p.victory
+        units: p.units, level: p.level, victory: p.victory, rules: { ...DEFAULT_RULES, ...p.rules, bannedJobs: [] }
       });
       expect(validateSetup(s), p.id).toBeNull();
     }
@@ -66,7 +66,7 @@ describe('versus setup', () => {
       }
       expect(new Set(t.members.map((m) => m.name)).size).toBe(5);
     }
-    for (const id of Object.keys(VERSUS_SUPPLIES)) expect(CONSUMABLES[id], id).toBeDefined();
+    for (const id of Object.keys(suppliesFor(DEFAULT_RULES))) expect(CONSUMABLES[id], id).toBeDefined();
   });
 
   it('a random map comes from the versus maps, by the match\'s dice', () => {
@@ -139,7 +139,7 @@ describe('a match\'s units', () => {
     expect(a[2].equippedAbilities.reaction).toBe('dr_dragonheart');
     expect(pouches).toHaveLength(2);
     expect(pouches[0]).not.toBe(pouches[1]);
-    expect(pouches[0]).toEqual(VERSUS_SUPPLIES);
+    expect(pouches[0]).toEqual({ potion: 2, phoenix_feather: 1 });
     // No leaders unless the match is played for them
     expect(units.some((u) => u.leader)).toBe(false);
     const led = buildVersusUnits(setup({ victory: 'leader' }), MAPS.river_ruins()).units;
