@@ -365,6 +365,7 @@ Press **H**, the **?** button, or **View/Back** on a controller in-game for the 
   - Your teams stay in this browser. **Share code** gives a code to send, and **Use a team code** adds one.
   - A preset knows every move of its jobs, so a team built on the default budget is the underdog against one. Raise the budget, or turn presets off, for an even fight.
 - **Your campaign squad.** Pick "Squad from save slot N" as a seat's team: the party you picked last comes first, with everything it has learned and wears. It plays at the match's level unless you turn level sync off. Nothing that happens in the match goes back to the save.
+- **The clock** (0.65). Give each turn a timer, and each player a time bank that tops up slow turns, like a chess clock. When both are gone, AUTO plays the turn (or, if you choose, the unit just waits). The clock shows at the top right during a person's turn.
 - **Saving and sharing rules.** **Save rule set** keeps your setup's rules under a name, next to the presets. **Share code** gives you a code to send a friend; **Use a code** (or opening a shared link) plays under it. Names and teams stay as you set them.
 - **What carries over.** Nothing. Each player shares 2 Potions and a Phoenix Feather; nobody earns EXP or JP, stolen gear goes back at the end, and the match isn't saved. Your campaign is exactly as you left it.
 

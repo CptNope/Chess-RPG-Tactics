@@ -113,6 +113,7 @@ timeline
     0.62.0 : 0067 Hot-seat versus
     0.63.0 : 0068 Versus rule sets
     0.64.0 : 0069 The Team Builder
+    0.65.0 : 0070 Turn clock, online groundwork
 ```
 
 | # | Decision | Release |
@@ -178,6 +179,7 @@ timeline
 | [0067](adr/0067-hot-seat-versus.md) | Hot-seat versus for 2–4 players: preset teams, zones per map, Leader victory; the engine-driven loop moves to online duels | 0.62.0 |
 | [0068](adr/0068-versus-rule-sets.md) | Every versus rule a setting; rule sets saved and shared as codes and `#r=` links | 0.63.0 |
 | [0069](adr/0069-team-builder.md) | Versus teams built to a JP and gil budget the campaign's way, campaign squads as teams, team codes; one validated team format | 0.64.0 |
+| [0070](adr/0070-turn-clock-and-online-groundwork.md) | Versus turn timer and time bank; groundwork part 3 as rolls on tape plus state snapshots instead of an event-driven loop | 0.65.0 |
 | [0039](adr/0039-smarter-enemies.md) | A threat map lets the planner think a turn ahead (light on Normal, full on Hard and AUTO); enemies carry item pouches by role; leftovers are salvaged | 0.31.0 |
 | [0038](adr/0038-equipment-rules.md) | Each job has weapon types and armor weights it can use; starting gear complies, so balance holds; job changes swap gear; old saves fixed on load | 0.30.0 |
 | [0034](adr/0034-monsters.md) | Monsters are jobs flagged `monster`, with innate statuses and immunities instead of gear, their own art, and player job lists filtered | 0.26.0 |

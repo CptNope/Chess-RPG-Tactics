@@ -65,12 +65,31 @@ export interface MatchRules {
   gil: number;
   /** Campaign squads play at the match's level (0.64.0); off, at their own. */
   levelSync: boolean;
+  /** Seconds a person has for each turn (0.65.0): 0 for no clock. */
+  turnTimer: number;
+  /** A chess clock (0.65.0): seconds per player that top up a slow turn, 0 for none. */
+  timeBank: number;
+  /** When the time is gone: AUTO plays the turn, or the unit waits where it stands. */
+  onTimeout: 'auto' | 'wait';
+  /** Online (0.65.0): seconds a dropped player has to come back before `afterGrace`. */
+  grace: number;
+  /** Online: a player gone past the grace is played by the AI, or forfeits. */
+  afterGrace: 'ai' | 'forfeit';
+  /** Online: nobody sees the other teams until the match starts. */
+  blindPick: boolean;
 }
 
 export const DEFAULT_RULES: Readonly<MatchRules> = Object.freeze({
   supplies: 3, raise: true, summons: true, signatures: true, weather: 'none', roundCap: 0, startCt: 'normal', bannedJobs: [], dupes: 'any',
-  sources: Object.freeze({ preset: true, built: true, campaign: true }), jp: 1500, gil: 3000, levelSync: true
+  sources: Object.freeze({ preset: true, built: true, campaign: true }), jp: 1500, gil: 3000, levelSync: true,
+  turnTimer: 0, timeBank: 0, onTimeout: 'auto', grace: 120, afterGrace: 'ai', blindPick: false
 }) as Readonly<MatchRules>;
+
+export const TURN_TIMERS = [0, 15, 30, 45, 60, 90, 120, 180, 300];
+export const TIME_BANKS = [0, 60, 120, 180, 300, 600, 900];
+export const GRACES = [0, 30, 60, 120, 300, 600];
+/** "1:30", "45 s", "10 min" */
+export const clockText = (sec: number) => (sec >= 60 ? (sec % 60 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : `${sec / 60} min`) : `${sec} s`);
 
 export const MAX_JP = 10000;
 export const JP_STEP = 250;
@@ -121,7 +140,13 @@ export function normalizeRules(raw: unknown): MatchRules {
     })(),
     jp: int('jp', 0, MAX_JP),
     gil: int('gil', 0, MAX_GIL),
-    levelSync: bool('levelSync')
+    levelSync: bool('levelSync'),
+    turnTimer: TURN_TIMERS.includes(Number(r.turnTimer)) ? Number(r.turnTimer) : DEFAULT_RULES.turnTimer,
+    timeBank: TIME_BANKS.includes(Number(r.timeBank)) ? Number(r.timeBank) : DEFAULT_RULES.timeBank,
+    onTimeout: r.onTimeout === 'wait' ? 'wait' : 'auto',
+    grace: GRACES.includes(Number(r.grace)) ? Number(r.grace) : DEFAULT_RULES.grace,
+    afterGrace: r.afterGrace === 'forfeit' ? 'forfeit' : 'ai',
+    blindPick: bool('blindPick')
   };
 }
 

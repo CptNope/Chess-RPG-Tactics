@@ -27,7 +27,7 @@ import { ActionContext, TrapStep, walkInto, ActionHit, forecastFor, resolveActio
 import { newSeed, seededRng } from './core/Rng';
 import { battleOutcome, noteTurn } from './core/Battle';
 import { CAMPAIGN_RULES } from './core/Rules';
-import { buildVersusUnits, pickMap, pickWeather, retireLeaderless, SEAT_CSS, versusOutcome, VersusOutcome, VERSUS_RULES, VersusSetup } from './core/Versus';
+import { buildVersusUnits, clockText, pickMap, pickWeather, retireLeaderless, SEAT_CSS, versusOutcome, VersusOutcome, VERSUS_RULES, VersusSetup } from './core/Versus';
 import { allianceOf } from './core/Sides';
 import { decodeRuleSet, VersusSetupScreen } from './ui/VersusSetup';
 import { decodeTeam } from './ui/TeamBuilder';
@@ -170,6 +170,10 @@ class TacticsGame {
   private versusPouches: Record<string, number>[] = [];
   /** The seat the device was last handed to: a person's turn on another seat asks to pass it on. */
   private handedTo: number | null = null;
+  /** The turn clock (0.65.0): whose turn is timed, when its own time ends, and each seat's bank (ms). */
+  private clock: { unitId: string; seat: number; turnEnds: number; last: number } | null = null;
+  private banks: number[] = [];
+  private clockTimer: number | null = null;
 
   /** Rounds for the "survive" objective: a round ends once every living unit has had a turn. */
   private round = 1;
@@ -1247,6 +1251,7 @@ class TacticsGame {
     if (activeUnit.team === 'player') {
       // Hot-seat (0.62.0): another person's unit is up, so the device changes hands first
       if (this.mode === 'versus' && this.needsHandover(activeUnit)) return this.showHandover(activeUnit);
+      if (this.mode === 'versus') this.startClock(activeUnit);
       SoundFX.playTurnChime();
       // One tip at a time: the hold tip (0.53.0) waits until the first-turn tip has been seen
       if (this.tutor.wants('firstTurn')) this.tip('firstTurn');
@@ -1448,6 +1453,7 @@ class TacticsGame {
   private handleFacingConfirmed(facing: FacingDirection): void {
     const active = this.turnManager.activeUnit;
     if (!active) return;
+    this.stopClock();
 
     active.facing = facing;
     this.moveUndo = null;
@@ -2177,6 +2183,7 @@ class TacticsGame {
     const active = this.turnManager.activeUnit;
     if (!active || active.team !== 'player' || this.currentMode === 'busy' || this.battleOver) return;
     this.cancelTargeting();
+    this.stopClock();
     this.moveUndo = null;
     this.currentMode = 'busy';
     this.ui.toggleSubMenu(false);
@@ -2200,7 +2207,15 @@ class TacticsGame {
       guardZone: foe // the enemy guards it rather than rushing it (0.53.0)
     });
     if ((plan.ability?.revive || plan.ability?.rebirth) && enemy.team === 'enemy') this.enemyRaises++;
+    await this.playPlan(enemy, plan);
+  }
 
+  /**
+   * Plays a decided turn on the board: the walk (a trap may stop it), the action, the facing, then
+   * the next turn. The AI's turns and AUTO come through here, and online (0.66.0) so do the turns
+   * the room sends.
+   */
+  private async playPlan(enemy: Unit, plan: { moveTo: { x: number; z: number }; ability: Ability | null; targetTile: { x: number; z: number } | null; facing: FacingDirection }): Promise<void> {
     let trapped: TrapStep | null = null;
     if (plan.moveTo.x !== enemy.x || plan.moveTo.z !== enemy.z) {
       const path = this.grid.findPath(enemy, this.units, plan.moveTo.x, plan.moveTo.z);
@@ -2573,6 +2588,8 @@ class TacticsGame {
     const { units, pouches } = buildVersusUnits(setup, this.grid.mapData, this.rng);
     this.units = units;
     this.versusPouches = pouches;
+    this.banks = setup.seats.map(() => setup.rules.timeBank * 1000);
+    this.stopClock();
     // With one person at the device there is nothing to hand over: it's theirs from the start
     const people = setup.seats.flatMap((s, i) => (s.control === 'human' ? [i] : []));
     this.handedTo = people.length === 1 ? people[0] : null;
@@ -2606,6 +2623,7 @@ class TacticsGame {
   /** Back from a match to the campaign's world (the title, a load, a new game). */
   private leaveVersus(): void {
     if (this.mode !== 'versus') return;
+    this.stopClock();
     this.mode = 'campaign';
     this.versusSetup = null;
     this.versusPouches = [];
@@ -2660,9 +2678,66 @@ class TacticsGame {
           this.currentMode = 'idle';
           SoundFX.playTurnChime();
           this.recenter();
+          this.startClock(u);
         }
       }]
     });
+  }
+
+  /** Starts a person's turn clock, when the match has one (0.65.0). */
+  private startClock(u: Unit): void {
+    const r = this.versusSetup?.rules;
+    if (!r || u.seat === undefined || (!r.turnTimer && !r.timeBank)) return;
+    const now = performance.now();
+    this.clock = { unitId: u.id, seat: u.seat, turnEnds: now + r.turnTimer * 1000, last: now };
+    if (this.clockTimer === null) this.clockTimer = window.setInterval(() => this.tickClock(), 200);
+    this.tickClock();
+  }
+
+  private stopClock(): void {
+    this.clock = null;
+    if (this.clockTimer !== null) window.clearInterval(this.clockTimer);
+    this.clockTimer = null;
+    document.getElementById('turn-clock')?.classList.add('hidden');
+  }
+
+  /** Counts the turn down, then the seat's bank; when both are gone, the turn is played for them. */
+  private tickClock(): void {
+    const c = this.clock;
+    if (!c || this.battleOver || this.mode !== 'versus') return this.stopClock();
+    const now = performance.now();
+    const own = c.turnEnds - now;
+    if (own <= 0) this.banks[c.seat] = Math.max(0, (this.banks[c.seat] || 0) - (now - Math.max(c.last, c.turnEnds)));
+    c.last = now;
+    const bank = this.banks[c.seat] || 0;
+    let el = document.getElementById('turn-clock');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'turn-clock';
+      el.setAttribute('role', 'timer');
+      el.setAttribute('aria-live', 'off');
+      document.body.appendChild(el);
+    }
+    const left = Math.ceil((own > 0 ? own : bank) / 1000);
+    el.textContent = `${own > 0 ? '⏱' : 'BANK'} ${clockText(left).replace(' s', '')}${own > 0 && bank ? ` +${Math.ceil(bank / 1000)}` : ''}`;
+    el.classList.remove('hidden');
+    el.classList.toggle('low', left <= 10);
+    el.classList.toggle('bank', own <= 0);
+    if (own > 0 || bank > 0) return;
+    // Time: wait for a running animation to finish, then play the turn the way the rules say
+    if (this.currentMode === 'busy' || this.ui.isResultModalOpen) return;
+    const active = this.turnManager.activeUnit;
+    if (!active || active.id !== c.unitId) return this.stopClock();
+    this.stopClock();
+    const name = this.seatName(active);
+    this.ui.showBanner(`TIME! ${name.toUpperCase()}`);
+    this.ui.addLogEntry(`[CLOCK] ${name} is out of time: ${this.versusSetup?.rules.onTimeout === 'wait' ? `${active.name} waits` : `AUTO plays ${active.name}'s turn`}.`, 'system');
+    this.cancelTargeting();
+    this.scene.clearHighlights();
+    this.ui.hideFacingSelector();
+    if (this.versusSetup?.rules.onTimeout === 'wait') return this.handleFacingConfirmed(active.facing);
+    this.currentMode = 'idle';
+    this.handleAutoCommand();
   }
 
   /** A match's end: seats whose leader fell leave, then the last side standing wins. */
@@ -2678,6 +2753,7 @@ class TacticsGame {
     }
     const o = versusOutcome(this.units, this.round, v.rules.roundCap);
     if (!o) return false;
+    this.stopClock();
     if (v.rules.roundCap && this.round > v.rules.roundCap) this.ui.addLogEntry(`[VERSUS] Round ${v.rules.roundCap} is over: the match goes to the side with the most HP left.`, 'system');
     this.updateTimeline();
     this.battleOver = true;

@@ -212,7 +212,7 @@ The first two are worth doing even if online play never ships: the game gets rep
 - The engine writes every step to an event log.
 - A whole battle replays from its seed and intents, event for event.
 
-**Part 3 (moved to V3, ADR 0067):** the game drives its turns from the engine's events instead of its own loop. Hot-seat didn't need it: the rules already tell who controls a unit (`team`) apart from its side (`alliance`), and a match on one device runs the campaign's own loop. It comes with online duels, where the server decides turns.
+**Part 3 (0.65, revised, [ADR 0070](adr/0070-turn-clock-and-online-groundwork.md)):** instead of rewriting the game's loop to play engine events, a browser replays the room's recorded rolls through its own code and then takes the room's state snapshot. Originally (moved to V3, ADR 0067): the game drives its turns from the engine's events instead of its own loop. Hot-seat didn't need it: the rules already tell who controls a unit (`team`) apart from its side (`alliance`), and a match on one device runs the campaign's own loop. It comes with online duels, where the server decides turns.
 
 ---
 
