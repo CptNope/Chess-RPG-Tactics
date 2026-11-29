@@ -1,0 +1,18 @@
+// The online versus server (ADR 0071). Deployed by .github/workflows/server.yml once the
+// CLOUDFLARE_API_TOKEN secret is set; `npm run dev` runs it locally on port 8787.
+{
+  "name": "chess-rpg-versus",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-09-01",
+  "durable_objects": {
+    "bindings": [{ "name": "ROOM", "class_name": "Room" }]
+  },
+  // SQLite-backed Durable Objects are on the Workers Free plan
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "vars": {
+    // Pages that may open a room: the GitHub Pages build, itch.io's game hosts, the author's site,
+    // and any localhost for development
+    "ALLOWED_ORIGINS": "https://cptnope.github.io,https://jeremyanderson.tech,https://www.jeremyanderson.tech,.itch.zone,.itch.io,.hwcdn.net,http://localhost,http://127.0.0.1"
+  },
+  "observability": { "enabled": true }
+}

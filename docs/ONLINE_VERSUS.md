@@ -2,7 +2,11 @@
 
 A plan for **2 to 4 players battling each other online**. Each player brings their campaign squad, a preset team, or a team built on a fixed JP budget. The server runs on Cloudflare.
 
-> **Status: V1 and V2 shipped.** Hot-seat versus shipped in 0.62 ([ADR 0067](adr/0067-hot-seat-versus.md)), on the engine groundwork from 0.41 and 0.44. Rule sets (0.63, [ADR 0068](adr/0068-versus-rule-sets.md)) and the Team Builder (0.64, [ADR 0069](adr/0069-team-builder.md)) complete V2. Next is V3 (online duels). This page is a proposal; once a part ships, its design decision becomes an ADR and this page is updated.
+> **Status: built through V4.**
+> - Hot-seat versus shipped in 0.62 ([ADR 0067](adr/0067-hot-seat-versus.md)), on the engine groundwork from 0.41 and 0.44.
+> - Rule sets (0.63, [ADR 0068](adr/0068-versus-rule-sets.md)) and the Team Builder (0.64, [ADR 0069](adr/0069-team-builder.md)) complete V2.
+> - The turn clock and online groundwork came in 0.65 ([ADR 0070](adr/0070-turn-clock-and-online-groundwork.md)).
+> - Online rooms for 2–4 players came in 0.66 ([ADR 0071](adr/0071-online-rooms.md)). They go live once the server is deployed: see [Turning it on](#turning-it-on). This page is a proposal; once a part ships, its design decision becomes an ADR and this page is updated.
 
 ---
 
@@ -224,9 +228,9 @@ Groundwork comes first and ships as ordinary releases between the game's other w
 flowchart LR
     G1["0.41<br/>Groundwork 1<br/>sides · seeded dice · rules · actions"] --> G2["0.44<br/>Groundwork 2<br/>turn loop · events · replays"]
     G2 --> V1["0.62<br/>V1 · Hot-seat versus<br/>2–4 on one device"]
-    V1 --> V2["V2<br/>Team Builder · rule sets<br/>JP budget · codes"]
-    V2 --> V3["V3<br/>Online duels<br/>Cloudflare room"]
-    V3 --> V4["V4<br/>3–4 players online<br/>FFA · 2v2 · AI seats"]
+    V1 --> V2["0.63–0.64<br/>V2 · Team Builder · rule sets<br/>JP budget · codes"]
+    V2 --> V3["0.65–0.66<br/>V3 · Online rooms<br/>Cloudflare"]
+    V3 --> V4["0.66<br/>V4 · 3–4 players online<br/>FFA · 2v2 · AI seats"]
     V4 --> V5["V5<br/>Rematch · replays<br/>quick match (maybe)"]
 ```
 
@@ -236,9 +240,10 @@ flowchart LR
 | **0.44** | **Groundwork 2** | Turn start (calls, encores, poison), end of turn and victory in `src/core/Battle.ts`; `apply(intent)` with `check`, and an event log; the balance sim on the engine. **Test:** a recorded battle replayed from its seed and intents gives the same events | L |
 | **0.62 (V1)** | **Hot-seat versus** (done, [ADR 0067](adr/0067-hot-seat-versus.md)) | "Versus" on the title screen: 2–4 players on one device, 8 preset teams, 5 preset rule sets, AI seats, sides for 2v2. Seat rings and colours, a "pass the device" screen, last side standing or Leader (Checkmate). Every story map works: zones are worked out per map | M |
 | **0.63–0.64 (V2)** | **Team Builder and rule sets** (done: [ADR 0068](adr/0068-versus-rule-sets.md), [ADR 0069](adr/0069-team-builder.md)) | Build teams to a budget; preset teams in the same format; export a campaign squad; the rule-set editor; team and rule codes to save and share; `validateTeam` and `validateRules` with tests for every rule | M |
-| **V3** | **Online duels** | Groundwork part 3 first (the game drives its turns from the engine's events). `server/` folder: Worker + Room Durable Object (`wrangler`), deployed by a GitHub Action. Create/join by code, lobby, ready check, turn timer by alarm, rejoin by token, version check. Two players | L |
-| **V4** | **Up to four online** | Free-for-all, alliances and AI seats online; AUTO on timeout and disconnect; forfeits | M |
+| **0.65–0.66 (V3 + V4)** | **Online rooms** (done: [ADR 0070](adr/0070-turn-clock-and-online-groundwork.md), [ADR 0071](adr/0071-online-rooms.md)) | `server/`: a Worker and one Durable Object per room, deployed by a GitHub Action. Create or join by code or invite link; a lobby where the host sets every rule; ready checks; 2–4 seats with sides and AI seats; the turn clock and bank by alarm; disconnect grace, then AI or forfeit; rejoin by token; version check; rematch | L |
 | **V5** | **Polish** | Rematch; match summary; replays (the action log, downloadable, played back with the engine); rate limits and name filtering. Maybe a quick-match queue (one more Durable Object) | M |
+
+**V5 left:** replays (the room's log is one already), a downloadable match file, spectators, maybe quick match.
 
 **Later, if it catches on:** accounts and rankings (needs sign-in and a durable database such as D1), asynchronous matches (a room already keeps state for days; a turn could be played whenever, with a notification), spectators, a public room list.
 
@@ -261,6 +266,20 @@ flowchart LR
 - **Where it runs:** the same code serves the GitHub Pages build, the itch.io build and the installed app.
   - The room accepts WebSocket connections only from known origins: `cptnope.github.io`, itch's game host `html-classic.itch.zone`, `jeremyanderson.tech`, and localhost for development.
   - itch allows a browser game to reach an outside server over HTTPS/WSS; **V3 starts with a spike that proves a socket opens from the itch embed**.
+
+### Turning it on
+
+Online play needs the server deployed once, plus the game told where it is. Everything else is automatic from then on.
+
+1. **A Cloudflare account** (free): [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up). Open **Workers & Pages** once, so the account gets its `<you>.workers.dev` subdomain.
+2. **An API token:** My Profile → API Tokens → Create Token → the **Edit Cloudflare Workers** template → your account → Create. Copy it.
+3. **GitHub:** the repo → Settings → Secrets and variables → Actions.
+   - Add the secret `CLOUDFLARE_API_TOKEN` with the token.
+   - Add `CLOUDFLARE_ACCOUNT_ID` too if the token can reach more than one account.
+4. **Deploy:** run **Deploy the versus server** (Actions tab → Run workflow), or push to main. The log ends with the server's address, `https://chess-rpg-versus.<you>.workers.dev`.
+5. **Tell the game:** add the repository variable (Variables tab) `VERSUS_SERVER` with that address, then re-run the Pages deploy. The Online button works from then on, on GitHub Pages and on the itch.io build the same workflow uploads.
+
+To try it locally: `cd server && npm install && npm run dev`, then open the game with `?server=http://localhost:8787`.
 
 ---
 

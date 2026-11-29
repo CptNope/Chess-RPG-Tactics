@@ -2597,3 +2597,11 @@ body.versus-match #system-menu .menu-field:has(#map-select) { display: none; }
 .tb-abilities { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .tb-ab { font-size: calc(15px * var(--ts)); }
 .tb-issues { margin: 0; padding-left: 18px; color: #fdba74; font-family: var(--font-retro); font-size: calc(16px * var(--ts)); }
+
+/* Online rooms (0.66.0) */
+.vs-group, .vs-locked { display: flex; flex-direction: column; gap: 12px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.vs-locked { opacity: 0.75; }
+.vs-seat-name { flex: 1; font-family: var(--font-pixel); font-size: calc(9px * var(--ts)); color: var(--text-light); }
+.vs-occupant { margin: 0; font-family: var(--font-retro); font-size: calc(16px * var(--ts)); color: var(--text-muted); }
+.vs-occupant.ok { color: #86efac; }
+.vs-entry { width: min(640px, 96vw); }

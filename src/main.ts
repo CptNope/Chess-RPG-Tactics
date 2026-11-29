@@ -31,6 +31,10 @@ import { buildVersusUnits, clockText, pickMap, pickWeather, retireLeaderless, SE
 import { allianceOf } from './core/Sides';
 import { decodeRuleSet, VersusSetupScreen } from './ui/VersusSetup';
 import { decodeTeam } from './ui/TeamBuilder';
+import { Connection, createRoom, serverUrl } from './online/Connection';
+import { resolveAbility, ServerMsg, TurnInfo } from './core/Online';
+import { applySnapshot, BattleSnapshot } from './core/Snapshot';
+import { tapeRng } from './core/Rng';
 import { Unit, Ability, CombatForecast, FacingDirection, DialogueLine, CampaignChapter, TileData } from './core/types';
 import { CAMPAIGN_CHAPTERS } from './data/campaign';
 import { ITEMS, STARTING_ARMORY } from './data/items';
@@ -174,6 +178,28 @@ class TacticsGame {
   private clock: { unitId: string; seat: number; turnEnds: number; last: number } | null = null;
   private banks: number[] = [];
   private clockTimer: number | null = null;
+  /**
+   * An online room (0.66.0, ADR 0071): the line to it, your seat, the room's messages waiting to be
+   * drawn, the dice on tape, the state to take at the next turn, and your turn as you build it.
+   */
+  private online: {
+    conn: Connection;
+    seat: number | null;
+    queue: ServerMsg[];
+    /** True while the board waits for the room: another player's turn, or yours sent. */
+    waiting: boolean;
+    tape: ReturnType<typeof tapeRng>;
+    snap: BattleSnapshot | null;
+    next: TurnInfo | null;
+    /** When `next` arrived, by this browser's clock. */
+    nextAt: number;
+    sent: boolean;
+    pending: { ability: Ability; x: number; z: number } | null;
+    start: { x: number; z: number; facing: FacingDirection } | null;
+    restore: { round: number; acted: string[] } | null;
+    ended: boolean;
+    inMatch: boolean;
+  } | null = null;
 
   /** Rounds for the "survive" objective: a round ends once every living unit has had a turn. */
   private round = 1;
@@ -297,8 +323,20 @@ class TacticsGame {
     this.scene.showTrapsOf = (o) => (this.mode === 'versus' ? this.viewerSide() !== null && allianceOf(o) === this.viewerSide() : o.team === 'player');
     this.versusUI = new VersusSetupScreen({
       start: (s) => this.startVersus(s),
-      back: () => { this.versusUI.close(); this.showTitle(); },
-      focus: (el) => this.ui.focusForNav(el)
+      back: () => { this.leaveOnline(); this.versusUI.close(); this.showTitle(); },
+      focus: (el) => this.ui.focusForNav(el),
+      online: {
+        server: () => serverUrl(),
+        create: async (name) => { const code = await createRoom(serverUrl()); this.joinRoom(code, name); },
+        join: async (code, name) => { this.joinRoom(code, name); },
+        send: (m) => this.online?.conn.send(m),
+        leave: () => { this.leaveOnline(); this.versusUI.close(); this.showTitle(); },
+        invite: (code) => {
+          const q = new URLSearchParams(location.search);
+          const keep = q.get('server') ? `&server=${encodeURIComponent(q.get('server')!)}` : '';
+          return `${location.origin}${location.pathname}?room=${code}${keep}`;
+        }
+      }
     });
 
     this.workshop = new Workshop({
@@ -324,6 +362,14 @@ class TacticsGame {
       this.openShareLink();
     } else {
       this.showTitle();
+    }
+
+    // An invite link (0.66.0): straight to the online form with the room's code
+    const room = params.get('room')?.toUpperCase();
+    if (room && /^[A-Z]{6}$/.test(room)) {
+      this.hideTitle();
+      this.currentMode = 'menu';
+      this.versusUI.openOnline(room);
     }
 
     // Debug / automated play-testing hook: add ?debug to the URL
@@ -1082,6 +1128,11 @@ class TacticsGame {
     this.round = 1;
     this.roundActed.clear();
     this.held = 0;
+    // Online, a match picked up mid-way keeps the room's round (0.66.0)
+    if (this.online?.restore) {
+      this.round = this.online.restore.round;
+      this.roundActed = new Set(this.online.restore.acted);
+    }
     if (this.mode === 'versus' && this.versusSetup) {
       const v = this.versusSetup;
       for (const s of v.seats) this.ui.addLogEntry(`[VERSUS] ${s.name} (${s.control === 'human' ? 'person' : 'AI'}), side ${'ABCD'[s.side]}.`, 'system');
@@ -1170,7 +1221,10 @@ class TacticsGame {
     const { activeUnit, poisonDamage, regenHeal, totems, hazard } = result;
     this.logSkippedTurns();
     if (this.battleOver || this.checkBattleStatus()) return;
-    if (!activeUnit.hasMoved && !activeUnit.hasActed && this.trackRound(activeUnit)) return;
+    // Online, the first turn after a (re)start is already counted in the room's round (0.66.0)
+    const restored = !!this.online?.restore;
+    if (this.online) this.online.restore = null;
+    if (!restored && !activeUnit.hasMoved && !activeUnit.hasActed && this.trackRound(activeUnit)) return;
     this.scene.setActiveUnit(activeUnit.id);
     this.currentMode = 'idle';
     this.scene.clearHighlights();
@@ -1242,6 +1296,7 @@ class TacticsGame {
 
   /** Hands the turn to the player, or to the AI. */
   private beginTurnControl(activeUnit: Unit, height: number): void {
+    if (this.online?.inMatch && this.mode === 'versus') return this.onlineTurnControl(activeUnit);
     this.currentMode = 'idle';
     this.ui.updateUnitCard(activeUnit, height);
     this.ui.populateActionSubMenu(activeUnit, this.grid.getTile(activeUnit.x, activeUnit.z)?.terrain);
@@ -1454,6 +1509,22 @@ class TacticsGame {
     const active = this.turnManager.activeUnit;
     if (!active) return;
     this.stopClock();
+    const o = this.online;
+    if (o?.inMatch && active.seat === o.seat) {
+      if (o.sent) return;
+      // Online (0.66.0): the whole turn goes to the room as one intent
+      o.sent = true;
+      active.facing = facing;
+      const p = o.pending;
+      o.conn.send({ t: 'intent', seq: 0, intent: { moveTo: { x: active.x, z: active.z }, ability: p ? (p.ability.item || p.ability.id) : null, target: p ? { x: p.x, z: p.z } : null, facing } });
+      this.moveUndo = null;
+      this.tutor.hide();
+      this.scene.updateUnits(this.units);
+      this.currentMode = 'busy';
+      o.waiting = true;
+      this.pumpOnline();
+      return;
+    }
 
     active.facing = facing;
     this.moveUndo = null;
@@ -1499,7 +1570,8 @@ class TacticsGame {
       this.moveUndo = active.hasActed ? null : { unitId: active.id, x: active.x, z: active.z, facing: active.facing, hp: active.currentHp, mp: active.currentMp, performing: active.performing, encore };
       // A foe's trap on the way stops the walk on it (0.49.0)
       const path = this.grid.findPath(active, this.units, tile.x, tile.z);
-      const trapped = walkInto(this.actionContext(), active, { x: tile.x, z: tile.z });
+      // Online, the room springs traps when it plays the turn (0.66.0)
+      const trapped = this.online?.inMatch ? null : walkInto(this.actionContext(), active, { x: tile.x, z: tile.z });
       this.scene.walkPath(active.id, trapped && path ? path.slice(0, path.findIndex((p) => p.x === trapped.stopAt.x && p.z === trapped.stopAt.z) + 1) : path);
       if (!trapped) {
         active.x = tile.x;
@@ -1649,6 +1721,17 @@ class TacticsGame {
   }
 
   private async executePlayerAction(active: Unit, ability: Ability, tx: number, tz: number): Promise<void> {
+    if (this.online?.inMatch && active.seat === this.online.seat) {
+      // Online (0.66.0): the action goes to the room with the facing; it's drawn when the room plays it
+      this.online.pending = { ability, x: tx, z: tz };
+      this.selectedAbility = null;
+      this.scene.clearHighlights();
+      active.hasActed = true;
+      this.currentMode = 'idle';
+      this.ui.showBanner(`${ability.name.toUpperCase()} · NOW FACE A WAY`);
+      this.handleWaitCommand();
+      return;
+    }
     this.currentMode = 'busy';
     this.scene.clearHighlights();
     await this.performAction(active, ability, tx, tz);
@@ -2187,6 +2270,17 @@ class TacticsGame {
     this.moveUndo = null;
     this.currentMode = 'busy';
     this.ui.toggleSubMenu(false);
+    const o = this.online;
+    if (o?.inMatch && active.seat === o.seat) {
+      // Online (0.66.0): the room's AI plays it, from where the unit started its turn
+      if (o.sent) return;
+      o.sent = true;
+      this.restoreTurnStart(active);
+      o.conn.send({ t: 'auto', seq: 0 });
+      o.waiting = true;
+      this.pumpOnline();
+      return;
+    }
     void this.runAiTurn(active);
   }
 
@@ -2308,7 +2402,7 @@ class TacticsGame {
 
   private bindPlatform(): void {
     const on = (id: string, fn: () => void) => document.getElementById(id)?.addEventListener('click', fn);
-    for (const id of ['title-continue', 'title-new', 'title-load', 'title-versus', 'title-workshop', 'title-controls', 'title-fullscreen']) {
+    for (const id of ['title-continue', 'title-new', 'title-load', 'title-versus', 'title-online', 'title-workshop', 'title-controls', 'title-fullscreen']) {
       (document.getElementById(id) as HTMLButtonElement).disabled = false;
     }
     document.getElementById('title-new')!.textContent = 'New Game';
@@ -2331,6 +2425,7 @@ class TacticsGame {
     on('title-continue', () => this.fromTitle(() => this.loadGame(SaveManager.latestSlot() || 1)));
     on('title-load', () => this.fromTitle(() => this.openSlots('load', undefined, () => this.showTitle())));
     on('title-versus', () => this.fromTitle(() => this.versusUI.open()));
+    on('title-online', () => this.fromTitle(() => this.versusUI.openOnline()));
     on('title-workshop', () => this.fromTitle(() => {
       // Start the campaign underneath, so closing the Workshop lands in Chapter I
       this.playChapterIntro();
@@ -2594,6 +2689,12 @@ class TacticsGame {
     const people = setup.seats.flatMap((s, i) => (s.control === 'human' ? [i] : []));
     this.handedTo = people.length === 1 ? people[0] : null;
     this.turnManager = new TurnManager(this.units, this.grid);
+    this.enterVersusBoard(setup, mapId);
+    this.startBattle();
+  }
+
+  /** Puts a match's board and HUD up (hot-seat and online). */
+  private enterVersusBoard(setup: VersusSetup, mapId: string): void {
     this.currentChapter = {
       id: 'versus', title: 'VERSUS', subtitle: this.grid.mapData.name, mapId,
       introDialogue: [], victoryDialogue: [], enemyRoster: []
@@ -2617,11 +2718,11 @@ class TacticsGame {
     this.ui.updateTurnTimeline(this.turnManager.predictTurnTimeline(8), null);
     const lead = this.units[0];
     this.ui.updateUnitCard(lead, this.grid.getHeight(lead.x, lead.z));
-    this.startBattle();
   }
 
   /** Back from a match to the campaign's world (the title, a load, a new game). */
   private leaveVersus(): void {
+    this.leaveOnline();
     if (this.mode !== 'versus') return;
     this.stopClock();
     this.mode = 'campaign';
@@ -2684,6 +2785,306 @@ class TacticsGame {
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // Online rooms (0.66.0, ADR 0071)
+  // ---------------------------------------------------------------------------
+
+  /** True when this browser hosts its room (from the last lobby). */
+  private onlineIsHost = false;
+
+  /** Opens the line to a room. The lobby screen takes over when the room answers. */
+  private joinRoom(code: string, name: string): void {
+    this.leaveOnline();
+    const conn = new Connection(serverUrl(), code, name, (m) => this.onRoomMessage(m), (st) => this.onRoomState(st));
+    this.online = { conn, seat: null, queue: [], waiting: false, tape: tapeRng(), snap: null, next: null, nextAt: Date.now(), sent: false, pending: null, start: null, restore: null, ended: false, inMatch: false };
+    conn.open();
+    // A reload comes back to the room (your seat is kept by its token)
+    const q = new URLSearchParams(location.search);
+    q.set('room', code);
+    history.replaceState(null, '', `${location.pathname}?${q}${location.hash}`);
+  }
+
+  /** Closes the line: a match in progress is forfeited. */
+  private leaveOnline(): void {
+    const o = this.online;
+    if (!o) return;
+    if (o.inMatch && !o.ended) o.conn.send({ t: 'forfeit' });
+    o.conn.close();
+    this.online = null;
+    this.onlineIsHost = false;
+    const q = new URLSearchParams(location.search);
+    if (q.has('room')) {
+      q.delete('room');
+      history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}${location.hash}`);
+    }
+  }
+
+  private onRoomState(st: 'connecting' | 'open' | 'lost' | 'closed'): void {
+    const o = this.online;
+    if (!o) return;
+    if (o.inMatch && !o.ended) {
+      if (st === 'lost') this.ui.showBanner('CONNECTION LOST · RECONNECTING…');
+      if (st === 'closed') this.ui.addLogEntry('[ONLINE] The connection to the room is gone.', 'defeat');
+    } else this.versusUI.roomStatus(st);
+  }
+
+  private onRoomMessage(m: ServerMsg): void {
+    const o = this.online;
+    if (!o) return;
+    switch (m.t) {
+      case 'welcome':
+        o.seat = m.seat;
+        return;
+      case 'lobby':
+        o.seat = m.you;
+        this.onlineIsHost = m.host;
+        if (o.inMatch) {
+          // A rematch: back to the lobby
+          o.inMatch = false;
+          o.ended = false;
+          o.queue = [];
+          this.stopClock();
+          this.ui.hideResultModal();
+        }
+        this.hideTitle();
+        this.currentMode = 'menu';
+        this.versusUI.showLobby(m, 'open');
+        return;
+      case 'start':
+        o.seat = m.you;
+        this.startOnlineMatch(m);
+        return;
+      case 'played':
+      case 'end':
+        o.queue.push(m);
+        this.pumpOnline();
+        return;
+      case 'presence':
+        if (!o.inMatch) this.versusUI.roomStatus('open', m.seats);
+        return;
+      case 'note':
+        if (o.inMatch) { this.ui.addLogEntry(`[ONLINE] ${m.text}`, 'system'); this.ui.showBanner(m.text.toUpperCase().slice(0, 60)); } else this.versusUI.roomNote(m.text);
+        return;
+      case 'error':
+        if (o.inMatch && !m.fatal) {
+          // The room refused the turn: take it back and try again
+          this.ui.showBanner(m.message.toUpperCase());
+          this.ui.addLogEntry(`[ONLINE] ${m.message}`, 'system');
+          const u = this.turnManager.activeUnit;
+          if (o.sent && u && u.seat === o.seat) {
+            o.sent = false;
+            o.waiting = false;
+            o.pending = null;
+            this.restoreTurnStart(u);
+            this.currentMode = 'idle';
+            this.ui.populateActionSubMenu(u, this.grid.getTile(u.x, u.z)?.terrain);
+            this.ui.updateUnitCard(u, this.grid.getHeight(u.x, u.z));
+          }
+          return;
+        }
+        if (m.fatal) {
+          const inMatch = o.inMatch;
+          this.online?.conn.close();
+          this.online = null;
+          if (inMatch) {
+            this.battleOver = true;
+            this.ui.showResultModal({ title: 'DISCONNECTED', subtitle: m.message, buttons: [{ label: 'Title screen', primary: true, onClick: () => this.showTitle() }] });
+          } else if (this.versusUI.isOpen) this.versusUI.roomNote(m.message);
+          else this.ui.showBanner(m.message.toUpperCase());
+          return;
+        }
+        this.versusUI.roomNote(m.message);
+        return;
+      default:
+    }
+  }
+
+  /** A match begins (or is picked up again after a drop): build it, take the room's state. */
+  private startOnlineMatch(m: Extract<ServerMsg, { t: 'start' }>): void {
+    const o = this.online!;
+    this.versusUI.close();
+    this.ui.hideResultModal();
+    this.hideTitle();
+    this.mode = 'versus';
+    this.versusSetup = m.setup;
+    this.customScenario = null;
+    this.chainRun = null;
+    this.suspended = null;
+    this.moveUndo = null;
+    o.tape = tapeRng();
+    this.rng = o.tape.rng;
+    o.queue = [];
+    o.waiting = false;
+    o.sent = false;
+    o.pending = null;
+    o.ended = false;
+    o.inMatch = true;
+    o.snap = null;
+    o.next = m.next;
+    o.nextAt = Date.now();
+    o.restore = { round: m.snapshot.round, acted: m.snapshot.acted || [] };
+    const map = MAPS[m.mapId]();
+    applyWeather(map, m.weather as never);
+    this.grid = new BattleGrid(map);
+    const { units, pouches } = buildVersusUnits(m.setup, map);
+    // Only your units take orders here; every other turn comes from the room
+    for (const u of units) u.team = u.seat === m.you ? 'player' : 'enemy';
+    applySnapshot(units, map.tiles, m.snapshot, pouches);
+    this.units = units;
+    this.versusPouches = pouches;
+    this.banks = [];
+    this.stopClock();
+    this.handedTo = m.you; // your side's traps show
+    this.turnManager = new TurnManager(this.units, this.grid);
+    this.enterVersusBoard(m.setup, m.mapId);
+    if (m.rejoin) this.ui.addLogEntry('[ONLINE] Back in the match.', 'system');
+    const first = m.next ? this.units.find((u) => u.id === m.next!.unitId) : null;
+    if (first) this.turnManager.activeUnit = first;
+    this.startBattle();
+  }
+
+  /** The turn's start, online: take the room's state, then it's yours to play or someone else's to wait for. */
+  private onlineTurnControl(unit: Unit): void {
+    const o = this.online!;
+    if (o.snap) {
+      applySnapshot(this.units, this.grid.mapData.tiles, o.snap, this.versusPouches);
+      this.round = o.snap.round;
+      this.roundActed = new Set(o.snap.acted || []);
+      o.snap = null;
+      this.scene.updateUnits(this.units);
+    }
+    let u = unit;
+    const want = o.next ? this.units.find((x) => x.id === o.next!.unitId) : null;
+    if (want && want !== u) {
+      // This browser counted the turn order differently: the room's word goes
+      this.turnManager.activeUnit = want;
+      u = want;
+      this.scene.setActiveUnit(u.id);
+    }
+    const h = this.grid.getHeight(u.x, u.z);
+    this.scene.focusOn(u.x, h, u.z);
+    this.ui.updateUnitCard(u, h);
+    this.ui.populateActionSubMenu(u, this.grid.getTile(u.x, u.z)?.terrain);
+    this.ui.updateTurnTimeline(this.turnManager.predictTurnTimeline(8), u);
+    this.startOnlineClock();
+    if (!o.next) {
+      this.currentMode = 'busy';
+      o.waiting = true;
+      this.pumpOnline();
+      return;
+    }
+    if (u.seat === o.seat) {
+      o.sent = false;
+      o.pending = null;
+      o.waiting = false;
+      o.start = { x: u.x, z: u.z, facing: u.facing };
+      this.currentMode = 'idle';
+      this.ui.showBanner(`YOUR TURN: ${u.name.toUpperCase()}`);
+      SoundFX.playTurnChime();
+      return;
+    }
+    this.currentMode = 'busy';
+    this.ui.showBanner(`${this.seatName(u).toUpperCase()}: ${u.name.toUpperCase()}`);
+    o.waiting = true;
+    this.pumpOnline();
+  }
+
+  /** Puts your unit back where its turn began (AUTO, or a turn the room refused). */
+  private restoreTurnStart(u: Unit): void {
+    const st = this.online?.start;
+    if (!st) return;
+    u.x = st.x;
+    u.z = st.z;
+    u.facing = st.facing;
+    u.hasMoved = false;
+    u.hasActed = false;
+    this.scene.updateUnits(this.units);
+  }
+
+  /** Draws the next thing the room sent, when the board is ready for it. */
+  private pumpOnline(): void {
+    const o = this.online;
+    if (!o || !o.waiting) return;
+    const m = o.queue.shift();
+    if (!m) return;
+    o.waiting = false;
+    if (m.t === 'end') return this.finishOnline(m);
+    if (m.t !== 'played') return;
+    o.tape.reset();
+    o.tape.feed(m.rolls);
+    o.snap = m.snapshot;
+    o.next = m.next;
+    o.nextAt = Date.now();
+    if (m.note) { this.ui.addLogEntry(`[ONLINE] ${m.note}`, 'system'); this.ui.showBanner(m.note.toUpperCase().slice(0, 60)); }
+    const u = this.turnManager.activeUnit;
+    if (!u || u.id !== m.unitId) {
+      // Out of step: take the room's state and pick up from its next turn
+      const next = m.next ? this.units.find((x) => x.id === m.next!.unitId) : null;
+      if (next) this.turnManager.activeUnit = next;
+      return this.onlineTurnControl(next || u!);
+    }
+    const ability = resolveAbility(m.intent.ability, u, this.seatPouch(u));
+    const own = u.seat === o.seat && m.how === 'person';
+    if (!own && u.seat === o.seat) this.restoreTurnStart(u);
+    this.stopClock();
+    this.currentMode = 'busy';
+    void this.playPlan(u, { moveTo: own ? { x: u.x, z: u.z } : m.intent.moveTo, ability, targetTile: m.intent.target, facing: m.intent.facing });
+  }
+
+  /** The room called the match. */
+  private finishOnline(m: Extract<ServerMsg, { t: 'end' }>): void {
+    const o = this.online!;
+    o.ended = true;
+    applySnapshot(this.units, this.grid.mapData.tiles, m.snapshot, this.versusPouches);
+    this.scene.updateUnits(this.units);
+    this.updateTimeline();
+    this.stopClock();
+    this.battleOver = true;
+    this.currentMode = 'menu';
+    this.ui.toggleSubMenu(false);
+    this.ui.hideFacingSelector();
+    Music.playTrack('victory');
+    SoundFX.playVictoryFanfare();
+    const v = this.versusSetup!;
+    const names = m.seats.map((i) => v.seats[i].name);
+    const mine = o.seat !== null && m.seats.includes(o.seat);
+    const title = !m.winner ? 'Draw' : mine ? 'You win!' : names.length === 1 ? `${names[0]} wins!` : `${names.join(' & ')} win!`;
+    this.ui.showBanner(title.toUpperCase());
+    this.ui.addLogEntry(`=== ${title} ===`, 'system');
+    later(() => this.showVersusEnd({ winner: m.winner, seats: m.seats }), 1500);
+  }
+
+  /** Online, the clock shows for every player's turn; the room acts when it runs out. */
+  private startOnlineClock(): void {
+    const n = this.online?.next;
+    if (!n?.turnEnds) return this.stopClock();
+    if (this.clockTimer === null) this.clockTimer = window.setInterval(() => this.tickClock(), 200);
+    this.tickClock();
+  }
+
+  private tickOnlineClock(): void {
+    const o = this.online!;
+    const n = o.next;
+    let el = document.getElementById('turn-clock');
+    if (!n?.turnEnds || o.ended) { el?.classList.add('hidden'); return; }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'turn-clock';
+      el.setAttribute('role', 'timer');
+      document.body.appendChild(el);
+    }
+    // The room's times, moved onto this browser's clock
+    const now = n.at + (Date.now() - o.nextAt);
+    const own = n.turnEnds - now;
+    const bank = (n.bankEnds || n.turnEnds) - Math.max(now, n.turnEnds);
+    const left = Math.max(0, Math.ceil((own > 0 ? own : bank) / 1000));
+    const whose = n.seat === o.seat ? '' : `${(this.versusSetup?.seats[n.seat]?.name || '').slice(0, 10)} `;
+    el.textContent = `${whose}${own > 0 ? '⏱' : 'BANK'} ${clockText(left).replace(' s', '')}`;
+    el.classList.remove('hidden');
+    el.classList.toggle('low', left <= 10);
+    el.classList.toggle('bank', own <= 0);
+  }
+
   /** Starts a person's turn clock, when the match has one (0.65.0). */
   private startClock(u: Unit): void {
     const r = this.versusSetup?.rules;
@@ -2703,6 +3104,7 @@ class TacticsGame {
 
   /** Counts the turn down, then the seat's bank; when both are gone, the turn is played for them. */
   private tickClock(): void {
+    if (this.online?.inMatch) return this.tickOnlineClock();
     const c = this.clock;
     if (!c || this.battleOver || this.mode !== 'versus') return this.stopClock();
     const now = performance.now();
@@ -2744,6 +3146,15 @@ class TacticsGame {
   private checkVersusStatus(): boolean {
     const v = this.versusSetup;
     if (!v) return false;
+    if (this.online?.inMatch) {
+      // Online the room says when it's over (0.66.0): stop here and wait for its word
+      const leaderDown = v.victory === 'leader' && this.units.some((u) => u.leader && u.isDead && !u.fled);
+      if (!versusOutcome(this.units, this.round, v.rules.roundCap) && !leaderDown) return false;
+      this.currentMode = 'busy';
+      this.online.waiting = true;
+      this.pumpOnline();
+      return true;
+    }
     for (const seat of retireLeaderless(this.units, v.victory)) {
       const name = v.seats[seat]?.name || `Player ${seat + 1}`;
       this.ui.addLogEntry(`[VERSUS] ${name}'s leader has fallen: ${name}'s team leaves the field.`, 'defeat');
@@ -2786,9 +3197,12 @@ class TacticsGame {
     this.currentMode = 'menu';
     this.ui.showResultModal({
       title: !o.winner ? 'DRAW' : names.length === 1 ? `${names[0].toUpperCase()} WINS` : `${names.join(' & ').toUpperCase()} WIN`,
-      subtitle: `${this.grid.mapData.name}, round ${this.round}.`,
+      subtitle: `${this.grid.mapData.name}, round ${this.round}.${this.online && !this.onlineIsHost ? ' The host can call a rematch.' : ''}`,
       bodyHtml: `<table class="vs-summary"><thead><tr><th scope="col">Player</th><th scope="col">Standing</th><th scope="col">KOs</th></tr></thead><tbody>${rows}</tbody></table>`,
-      buttons: [
+      buttons: this.online ? [
+        ...(this.online.seat !== null && this.versusUI && this.onlineIsHost ? [{ label: 'Rematch', primary: true, onClick: () => this.online?.conn.send({ t: 'rematch' }) }] : []),
+        { label: 'Leave the room', onClick: () => this.showTitle() }
+      ] : [
         { label: 'Rematch', primary: true, onClick: () => this.startVersus(structuredClone(v)) },
         { label: 'Change setup', onClick: () => { this.currentMode = 'menu'; this.versusUI.open(); } },
         { label: 'Title screen', onClick: () => this.showTitle() }

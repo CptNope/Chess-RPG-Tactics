@@ -446,6 +446,15 @@ export function normalizeRuleSet(raw: unknown): RuleSet | null {
 
 /** A whole setup read from storage, or null. Setups saved before rules existed get the defaults. */
 export function normalizeSetup(raw: unknown): VersusSetup | null {
+  const setup = parseSetup(raw);
+  return setup && !validateSetup(setup) ? setup : null;
+}
+
+/**
+ * A setup's shape, cleaned, but not checked against its rules (0.66.0): an online lobby holds
+ * setups that aren't playable yet (a team over budget, a seat still open).
+ */
+export function parseSetup(raw: unknown): VersusSetup | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   if (!Array.isArray(r.seats)) return null;
@@ -463,6 +472,5 @@ export function normalizeSetup(raw: unknown): VersusSetup | null {
       ...(spec ? { custom: { source, spec, ...(ref ? { ref } : {}) } } : {})
     };
   });
-  const setup: VersusSetup = { seats, mapId: rs.mapId, units: rs.units, level: rs.level, victory: rs.victory, rules: rs.rules };
-  return validateSetup(setup) ? null : setup;
+  return { seats, mapId: rs.mapId, units: rs.units, level: rs.level, victory: rs.victory, rules: rs.rules };
 }

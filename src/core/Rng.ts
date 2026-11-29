@@ -46,7 +46,7 @@ export function recordingRng(inner: () => number): { rng: () => number; take: ()
  * Dice that replay rolls sent by the room (0.65.0), in order, so a browser draws a turn exactly as
  * the room played it. When the rolls run out it falls back, and the room's state puts things right.
  */
-export function tapeRng(fallback: () => number = Math.random): { rng: () => number; feed: (rolls: number[]) => void; left: () => number; missed: () => number } {
+export function tapeRng(fallback: () => number = Math.random): { rng: () => number; feed: (rolls: number[]) => void; reset: () => void; left: () => number; missed: () => number } {
   const tape: number[] = [];
   let missed = 0;
   return {
@@ -56,6 +56,8 @@ export function tapeRng(fallback: () => number = Math.random): { rng: () => numb
       return fallback();
     },
     feed: (rolls) => { tape.push(...rolls); },
+    /** Drops rolls left from a turn drawn differently, so the next turn starts clean. */
+    reset: () => { tape.length = 0; },
     left: () => tape.length,
     missed: () => missed
   };

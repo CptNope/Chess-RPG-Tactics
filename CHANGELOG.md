@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.66.0] - 2026-11-29
+
+### Added
+- **Online versus.** **Online** on the title screen: make a room and share its six-letter code or invite link, or join a friend's. Rooms take 2 to 4 players, with AI seats and teams of two.
+- **The host decides everything.** Every rule (budgets, which teams are allowed, bans, the clock, raising, weather, the round limit), the seats and their sides, which seats the AI plays, and who sits where. Players choose their own name and team (a preset, a built team or their campaign squad), then press **Ready**.
+- **Online-only rules:**
+  - how long a dropped player has to come back (none to 10 minutes), then the AI plays for them or they forfeit;
+  - hidden teams until the match starts.
+- **A fair room.** It checks every team and every turn, and rolls every die itself.
+- **Picking up where you left off.** A lost connection reconnects by itself, and reloading the page brings you back to your seat. After the match the host can call a rematch.
+- Online turns are move, then act.
+
+### Developer
+- `core/Room.ts`: the room as plain logic.
+- `core/Online.ts`: the messages.
+- `server/`: a Cloudflare Worker with a Durable Object per room, deployed by `.github/workflows/server.yml` once `CLOUDFLARE_API_TOKEN` is set.
+- The game's build reads the server's address from the `VERSUS_SERVER` repository variable.
+- ADR 0071.
+- 16 new tests (459 total).
+
 ## [0.65.0] - 2026-11-29
 
 ### Added

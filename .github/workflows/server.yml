@@ -1,0 +1,56 @@
+# Deploys the online versus server (server/, ADR 0071) to Cloudflare when main changes anything
+# it's built from. Needs the repository secret CLOUDFLARE_API_TOKEN (a token from the "Edit
+# Cloudflare Workers" template); add CLOUDFLARE_ACCOUNT_ID too if the token can reach more than
+# one account. Without the token this job skips. See docs/ONLINE_VERSUS.md, "Turning it on".
+name: Deploy the versus server
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'src/core/**'
+      - 'src/data/**'
+      - 'package.json'
+      - '.github/workflows/server.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: versus-server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Skip (no CLOUDFLARE_API_TOKEN secret yet)
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "Add the CLOUDFLARE_API_TOKEN repository secret to deploy the versus server."
+
+      - name: Checkout repository
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install the server's tools
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        working-directory: server
+        run: npm ci
+
+      - name: Type-check
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        working-directory: server
+        run: npm run check
+
+      - name: Deploy to Cloudflare
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        working-directory: server
+        run: npx wrangler deploy
