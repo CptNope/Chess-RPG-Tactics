@@ -32,7 +32,7 @@ import { allianceOf } from './core/Sides';
 import { decodeRuleSet, VersusSetupScreen } from './ui/VersusSetup';
 import { decodeTeam } from './ui/TeamBuilder';
 import { Connection, createRoom, serverUrl } from './online/Connection';
-import { resolveAbility, ServerMsg, TurnInfo } from './core/Online';
+import { resolveAbility, SeatInfo, ServerMsg, TurnInfo } from './core/Online';
 import { applySnapshot, BattleSnapshot } from './core/Snapshot';
 import { tapeRng } from './core/Rng';
 import { Unit, Ability, CombatForecast, FacingDirection, DialogueLine, CampaignChapter, TileData } from './core/types';
@@ -199,6 +199,10 @@ class TacticsGame {
     restore: { round: number; acted: string[] } | null;
     ended: boolean;
     inMatch: boolean;
+    /** The room's seats as it last said (who's here, who hosts). */
+    seats: SeatInfo[];
+    /** How the match ended, to show the summary again when the room changes hands (0.66.2). */
+    outcome: VersusOutcome | null;
   } | null = null;
 
   /** Rounds for the "survive" objective: a round ends once every living unit has had a turn. */
@@ -2437,6 +2441,18 @@ class TacticsGame {
     });
     on('btn-title', () => {
       SoundFX.playMenuBlip();
+      // A versus match in progress asks first (0.66.2): online, leaving forfeits it, and it can be
+      // left on anyone's turn, since the room plays on without you
+      if (this.mode === 'versus' && !this.battleOver && !this.online?.ended) {
+        this.ui.toggleSystemMenu(false);
+        const others = this.online ? this.leaveWinners() : '';
+        const back = this.currentMode;
+        this.confirm('Leave the match?', this.online
+          ? `Leaving now forfeits the match${others ? `: ${others}` : ''}. You can't come back to it.`
+          : 'The match isn\'t saved: leaving ends it for everyone at this device.',
+        this.online ? 'Forfeit and leave' : 'Leave', () => { this.ui.hideResultModal(); this.showTitle(); }, () => { this.ui.hideResultModal(); this.currentMode = back; });
+        return;
+      }
       if (!this.battleOver && !['idle', 'dialogue', 'menu', 'editor'].includes(this.currentMode)) {
         this.ui.showBanner('WAIT FOR YOUR TURN');
         return;
@@ -2709,6 +2725,7 @@ class TacticsGame {
     this.battleOver = false;
     this.ui.seatNames = setup.seats.map((s) => s.name);
     document.body.classList.add('versus-match');
+    document.getElementById('btn-title')?.setAttribute('title', 'Leave this match for the title screen (online, that forfeits it)');
     this.ui.setMapSelection(mapId);
     this.scene.setCallMarkers([]);
     this.scene.dim(0);
@@ -2731,6 +2748,7 @@ class TacticsGame {
     this.handedTo = null;
     this.ui.seatNames = [];
     document.body.classList.remove('versus-match');
+    document.getElementById('btn-title')?.setAttribute('title', 'Leave this battle for the title screen (your last save is kept)');
   }
 
   /** A versus unit's seat's supplies. */
@@ -2796,7 +2814,7 @@ class TacticsGame {
   private joinRoom(code: string, name: string): void {
     this.leaveOnline();
     const conn = new Connection(serverUrl(), code, name, (m) => this.onRoomMessage(m), (st) => this.onRoomState(st));
-    this.online = { conn, seat: null, queue: [], waiting: false, tape: tapeRng(), snap: null, next: null, nextAt: Date.now(), sent: false, pending: null, start: null, restore: null, ended: false, inMatch: false };
+    this.online = { conn, seat: null, queue: [], waiting: false, tape: tapeRng(), snap: null, next: null, nextAt: Date.now(), sent: false, pending: null, start: null, restore: null, ended: false, inMatch: false, seats: [], outcome: null };
     conn.open();
     // A reload comes back to the room (your seat is kept by its token)
     const q = new URLSearchParams(location.search);
@@ -2837,6 +2855,8 @@ class TacticsGame {
         return;
       case 'lobby':
         o.seat = m.you;
+        o.seats = m.seats;
+        o.outcome = null;
         this.onlineIsHost = m.host;
         if (o.inMatch) {
           // A rematch: back to the lobby
@@ -2859,9 +2879,18 @@ class TacticsGame {
         o.queue.push(m);
         this.pumpOnline();
         return;
-      case 'presence':
-        if (!o.inMatch) this.versusUI.roomStatus('open', m.seats);
+      case 'presence': {
+        o.seats = m.seats;
+        if (!o.inMatch) { this.versusUI.roomStatus('open', m.seats); return; }
+        // After the match the host may have left: the summary offers the rematch to the new host
+        const host = o.seat !== null && !!m.seats[o.seat]?.host;
+        if (o.ended && o.outcome && host !== this.onlineIsHost) {
+          this.onlineIsHost = host;
+          this.ui.hideResultModal();
+          this.showVersusEnd(o.outcome);
+        } else this.onlineIsHost = host;
         return;
+      }
       case 'note':
         if (o.inMatch) { this.ui.addLogEntry(`[ONLINE] ${m.text}`, 'system'); this.ui.showBanner(m.text.toUpperCase().slice(0, 60)); } else this.versusUI.roomNote(m.text);
         return;
@@ -3051,7 +3080,8 @@ class TacticsGame {
     const title = !m.winner ? 'Draw' : mine ? 'You win!' : names.length === 1 ? `${names[0]} wins!` : `${names.join(' & ')} win!`;
     this.ui.showBanner(title.toUpperCase());
     this.ui.addLogEntry(`=== ${title} ===`, 'system');
-    later(() => this.showVersusEnd({ winner: m.winner, seats: m.seats }), 1500);
+    o.outcome = { winner: m.winner, seats: m.seats };
+    later(() => { if (this.online === o && o.ended) this.showVersusEnd(o.outcome!); }, 1500);
   }
 
   /** Online, the clock shows for every player's turn; the room acts when it runs out. */
@@ -3182,6 +3212,25 @@ class TacticsGame {
     return true;
   }
 
+  /** Online, who takes the match if you leave now: everyone not on your side, by name. */
+  private leaveWinners(): string {
+    const v = this.versusSetup;
+    const me = this.online?.seat;
+    if (!v || me === null || me === undefined) return '';
+    const side = v.seats[me]?.side;
+    const names = v.seats.filter((x, i) => i !== me && x.side !== side).map((x) => x.name);
+    if (!names.length) return '';
+    return names.length === 1 ? `${names[0]} plays on without you` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} play on without you`;
+  }
+
+  /** Online, who can call the rematch: the host while they're here (0.66.2). */
+  private rematchNote(): string {
+    const o = this.online;
+    if (!o || this.onlineIsHost) return '';
+    const host = o.seats.find((x) => x.host && x.connected);
+    return host ? ` ${host.name} can call a rematch.` : '';
+  }
+
   /** The match summary: who won, who is left, who felled whom; rematch or change the setup. */
   private showVersusEnd(o: VersusOutcome): void {
     const v = this.versusSetup;
@@ -3197,7 +3246,7 @@ class TacticsGame {
     this.currentMode = 'menu';
     this.ui.showResultModal({
       title: !o.winner ? 'DRAW' : names.length === 1 ? `${names[0].toUpperCase()} WINS` : `${names.join(' & ').toUpperCase()} WIN`,
-      subtitle: `${this.grid.mapData.name}, round ${this.round}.${this.online && !this.onlineIsHost ? ' The host can call a rematch.' : ''}`,
+      subtitle: `${this.grid.mapData.name}, round ${this.round}.${this.rematchNote()}`,
       bodyHtml: `<table class="vs-summary"><thead><tr><th scope="col">Player</th><th scope="col">Standing</th><th scope="col">KOs</th></tr></thead><tbody>${rows}</tbody></table>`,
       buttons: this.online ? [
         ...(this.online.seat !== null && this.versusUI && this.onlineIsHost ? [{ label: 'Rematch', primary: true, onClick: () => this.online?.conn.send({ t: 'rematch' }) }] : []),

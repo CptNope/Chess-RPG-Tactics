@@ -2572,6 +2572,7 @@ body.workshop-open #weather-badge { display: none; }
 /* In a match: no squad, no saving, no changing the map */
 body.versus-match #btn-job-menu,
 body.versus-match #btn-save-game,
+body.versus-match #btn-load-game,
 body.versus-match #btn-difficulty,
 body.versus-match #btn-workshop,
 body.versus-match #system-menu .menu-field:has(#map-select) { display: none; }

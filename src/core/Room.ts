@@ -143,7 +143,25 @@ export class RoomLogic {
     }
     o.connected = false;
     o.droppedAt = this.now();
+    if (s.phase === 'over') {
+      // After the match there's nothing to come back to: whoever is still here can call the rematch
+      const heir = this.passHost();
+      return [...this.presence(), ...this.note(`${o.name} left the room.${heir ? ` ${heir} can call a rematch.` : ''}`)];
+    }
     return [...this.presence(), ...this.note(`${o.name} dropped out.${s.phase === 'match' ? this.graceNote() : ''}`), ...this.wake()];
+  }
+
+  /**
+   * If the host isn't connected, the first connected player becomes host (0.66.2), so a finished
+   * match can still get its rematch. Returns the new host's name, or null when nothing changed.
+   */
+  private passHost(): string | null {
+    const s = this.state;
+    if (s.seats.some((o) => o && o.token === s.host && o.connected)) return null;
+    const heir = s.seats.find((o) => o?.connected);
+    if (!heir) return null;
+    s.host = heir.token;
+    return heir.name;
   }
 
   private graceNote(): string {
@@ -449,7 +467,10 @@ export class RoomLogic {
     m.outcome = outcome;
     delete m.turn;
     m.seq++;
-    return s.seats.flatMap((o, i) => (o ? [{ to: o.token, msg: { t: 'end', ...outcome, snapshot: this.snapshotFor(i), seq: m.seq } as ServerMsg }] : []));
+    // A host who dropped out (or forfeited by leaving) hands the rematch to someone still here
+    const heir = this.passHost();
+    const ends = s.seats.flatMap((o, i) => (o ? [{ to: o.token, msg: { t: 'end', ...outcome, snapshot: this.snapshotFor(i), seq: m.seq } as ServerMsg }] : []));
+    return heir ? [...ends, ...this.presence(), ...this.note(`${heir} can call a rematch.`)] : ends;
   }
 
   private forfeit(seat: number, text: string): Outbound[] {

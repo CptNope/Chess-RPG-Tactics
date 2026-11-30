@@ -55,7 +55,9 @@ Players choose only their own name and team (a preset, a built team, or their ca
 - The room accepts sockets only from known origins (GitHub Pages, itch.io's hosts, jeremyanderson.tech, localhost), drops messages over 64 KB, and allows 20 messages a second per socket.
 - Names are trimmed to 16 plain characters.
 
-**After the match:** the host can call a rematch, which goes back to the lobby with the same settings. An empty room clears itself after two idle hours.
+**After the match:** the host can call a rematch, which goes back to the lobby with the same settings. If the host has left by then (or leaves after), the first player still connected becomes host, and everyone is told who can call it (0.66.2). An empty room clears itself after two idle hours.
+
+**Leaving mid-match:** Quit to title asks first, since leaving an online match forfeits it (0.66.2). It can be used on anyone's turn, because the room plays on without you. A hot-seat match asks too, because it isn't saved.
 
 **Versions.**
 - The browser's game version and protocol must match the room's; an old cached build is told to reload.
