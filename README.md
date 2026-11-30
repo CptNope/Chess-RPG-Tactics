@@ -3,6 +3,7 @@
 [![Play on itch.io](https://img.shields.io/badge/play-itch.io-fa5c5c?logo=itchdotio&logoColor=white)](https://cptnope.itch.io/chess-rpg-tactics)
 [![Play on the web](https://img.shields.io/badge/play-in%20your%20browser-10b981?logo=googlechrome&logoColor=white)](https://cptnope.github.io/Chess-RPG-Tactics/)
 [![Support the game](https://img.shields.io/badge/support-donate%20on%20itch-ff69b4?logo=githubsponsors&logoColor=white)](https://cptnope.itch.io/chess-rpg-tactics/donate)
+[![Discord](https://img.shields.io/badge/Discord-join%20the%20chat-5865F2?logo=discord&logoColor=white)](https://discord.gg/eXWcYpUf4T)
 <br />
 [![Deploy to GitHub Pages](https://github.com/CptNope/Chess-RPG-Tactics/actions/workflows/deploy.yml/badge.svg)](https://github.com/CptNope/Chess-RPG-Tactics/actions/workflows/deploy.yml)
 ![Version](https://img.shields.io/badge/version-0.66.2-f4c430)
