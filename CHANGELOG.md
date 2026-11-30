@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.66.1] - 2026-11-29
+
+### Changed
+- **Online versus is live.** The server runs on Cloudflare (deployed by Workers Builds on every push to `main`), and the GitHub Pages and itch.io builds point at it.
+- **A new title-screen tagline:** "Mix your jobs. Take the high ground. Bring a friend." The old one counted the jobs ("Twenty jobs…") and had fallen six behind.
+- The page description and the installed app's description list the current game: twenty-six jobs, a three-act campaign and versus.
+
+### Developer
+- New itch.io store art from the current build: the banner with the new tagline, a title screenshot, and screenshots of versus, the Team Builder, an online room and the Aeromancer (`docs/itch/`). `docs/ITCH_PAGE.md` matches the live page (tags, multiplayer details, the description's Versus item).
+
 ## [0.66.0] - 2026-11-29
 
 ### Added
