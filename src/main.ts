@@ -64,6 +64,7 @@ import { BARRICADE_ROUNDS, canBuildAt, canShape, FIELDWORKS, FIELDWORKS_ROUNDS, 
 import { bodyAt, raisableAt, settleFallenThralls, worksOnBodies } from './core/Necromancy';
 import { GroundChange, HAZARDS, HazardPulse, holdGoal, markGround, SCORCH_ROUNDS, tickGround, zoneHolder, zoneKeys } from './core/Hazards';
 import { DISCORD_URL, DISCORD_VOICE_URL } from './links';
+import { ChatBox, ChatDock } from './ui/Chat';
 import { ITCH_URL, SOURCE_URL, AUTHOR_URL, canFullscreen, isFullscreen, toggleFullscreen, guardPageScroll, setupInstall } from './platform';
 import '@fontsource/press-start-2p/latin-400.css';
 import '@fontsource/vt323/latin-400.css';
@@ -326,6 +327,13 @@ class TacticsGame {
     // Versus (0.62.0): every other player wears the enemy's look; traps show for the side at the device
     this.scene.foeLook = (u) => (u.seat !== undefined ? u.seat % 2 === 1 : (u.thrall?.team ?? u.team) === 'enemy');
     this.scene.showTrapsOf = (o) => (this.mode === 'versus' ? this.viewerSide() !== null && allianceOf(o) === this.viewerSide() : o.team === 'player');
+    // Room chat (0.67.0): one box for the lobby and the match, and the match's panel
+    this.chat = new ChatBox((text) => this.online?.conn.send({ t: 'chat', text }));
+    this.chatDock = new ChatDock(this.chat);
+    this.chat.onEscape = () => this.chatDock.hide();
+    this.chat.onLine = (line) => {
+      if (this.online?.inMatch && line.seat !== this.online.seat && this.chat.shows(line)) this.chatDock.notify(ChatBox.plain(line));
+    };
     this.versusUI = new VersusSetupScreen({
       start: (s) => this.startVersus(s),
       back: () => { this.leaveOnline(); this.versusUI.close(); this.showTitle(); },
@@ -336,6 +344,7 @@ class TacticsGame {
         join: async (code, name) => { this.joinRoom(code, name); },
         send: (m) => this.online?.conn.send(m),
         leave: () => { this.leaveOnline(); this.versusUI.close(); this.showTitle(); },
+        chat: () => this.chat.el,
         invite: (code) => {
           const q = new URLSearchParams(location.search);
           const keep = q.get('server') ? `&server=${encodeURIComponent(q.get('server')!)}` : '';
@@ -915,6 +924,13 @@ class TacticsGame {
 
     // Rebound keys (0.40.0): what this key does, if anything
     const bound = actionForKey(this.bindings, k);
+
+    // Chat (0.67.0): in an online room, the chat key goes to the chat box
+    if (bound === 'chat' && this.online) {
+      e.preventDefault(); // so the key itself isn't typed into the box
+      if (this.online.inMatch) this.chatDock.show(); else if (this.versusUI.inRoom) this.chat.focus();
+      return;
+    }
 
     // On the title screen only menu keys work (the Controls key opens Controls)
     if (this.isTitleOpen && !this.ui.isHelpOpen) {
@@ -2812,10 +2828,14 @@ class TacticsGame {
 
   /** True when this browser hosts its room (from the last lobby). */
   private onlineIsHost = false;
+  /** Room chat (0.67.0). */
+  private chat!: ChatBox;
+  private chatDock!: ChatDock;
 
   /** Opens the line to a room. The lobby screen takes over when the room answers. */
   private joinRoom(code: string, name: string): void {
     this.leaveOnline();
+    this.chat.clear();
     const conn = new Connection(serverUrl(), code, name, (m) => this.onRoomMessage(m), (st) => this.onRoomState(st));
     this.online = { conn, seat: null, queue: [], waiting: false, tape: tapeRng(), snap: null, next: null, nextAt: Date.now(), sent: false, pending: null, start: null, restore: null, ended: false, inMatch: false, seats: [], outcome: null };
     conn.open();
@@ -2833,6 +2853,8 @@ class TacticsGame {
     o.conn.close();
     this.online = null;
     this.onlineIsHost = false;
+    this.chat.clear();
+    this.chatDock.reset();
     const q = new URLSearchParams(location.search);
     if (q.has('room')) {
       q.delete('room');
@@ -2855,9 +2877,18 @@ class TacticsGame {
     switch (m.t) {
       case 'welcome':
         o.seat = m.seat;
+        this.chat.you = m.seat;
+        return;
+      case 'chat':
+        this.chat.add(m.line);
+        return;
+      case 'chatlog':
+        this.chat.set(m.lines);
         return;
       case 'lobby':
         o.seat = m.you;
+        this.chat.you = m.you;
+        this.chatDock.reset();
         o.seats = m.seats;
         o.outcome = null;
         this.onlineIsHost = m.host;
@@ -2935,6 +2966,7 @@ class TacticsGame {
   private startOnlineMatch(m: Extract<ServerMsg, { t: 'start' }>): void {
     const o = this.online!;
     this.versusUI.close();
+    this.chatDock.attach();
     this.ui.hideResultModal();
     this.hideTitle();
     this.mode = 'versus';

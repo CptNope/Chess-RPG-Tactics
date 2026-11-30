@@ -2613,3 +2613,50 @@ body.versus-match #system-menu .menu-field:has(#map-select) { display: none; }
 .vs-occupant { margin: 0; font-family: var(--font-retro); font-size: calc(16px * var(--ts)); color: var(--text-muted); }
 .vs-occupant.ok { color: #86efac; }
 .vs-entry { width: min(640px, 96vw); }
+
+/* ------------------------------------------------------------------------- */
+/* Room chat (0.67.0): the box in the room screen, and the panel in a match   */
+/* ------------------------------------------------------------------------- */
+#btn-chat { display: none; position: relative; }
+body.online-match #btn-chat { display: inline-flex; }
+.chat-badge {
+  position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px;
+  border-radius: 9px; background: #ef4444; color: #fff; border: 1px solid #0b1220;
+  font-family: var(--font-retro); font-size: calc(14px * var(--ts)); line-height: 16px; text-align: center;
+}
+.chat-box { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.chat-log {
+  height: 128px; overflow-y: auto; padding: 6px 8px;
+  background: rgba(2, 6, 23, 0.55); border: 1px solid var(--panel-border); border-radius: 3px;
+  font-family: var(--font-retro); font-size: calc(16px * var(--ts)); line-height: 1.25; color: var(--text-light);
+  overflow-wrap: anywhere; overscroll-behavior: contain;
+}
+.chat-line { margin: 0 0 3px; }
+.chat-name { color: var(--seat); font-weight: bold; }
+.chat-name::after { content: ':'; color: var(--text-muted); }
+.chat-mine .chat-name::before { content: '▸ '; }
+.chat-room { color: var(--text-muted); font-style: italic; }
+.chat-row { display: flex; gap: 6px; align-items: stretch; }
+.chat-form { display: flex; gap: 6px; flex: 1; min-width: 0; }
+.chat-input { flex: 1; min-width: 0; }
+.chat-mute[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+.vs-chat { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+
+/* In a match: a panel under the turn order, and a toast for lines that arrive while it's shut */
+.chat-panel, .chat-toast {
+  position: fixed; z-index: 47;
+  top: calc(env(safe-area-inset-top, 0px) + 112px); left: calc(env(safe-area-inset-left, 0px) + 14px);
+  width: min(360px, calc(100vw - 28px));
+}
+.chat-panel { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px; }
+.chat-head { display: flex; align-items: center; justify-content: space-between; }
+.chat-head h2 { margin: 0; font-family: var(--font-pixel); font-size: calc(10px * var(--ts)); color: var(--gold); letter-spacing: 0.08em; }
+.chat-panel .chat-log { height: min(30vh, 200px); }
+.chat-toast {
+  padding: 6px 10px; border: 1px solid var(--panel-border); border-radius: 3px; background: rgba(15, 23, 42, 0.9);
+  font-family: var(--font-retro); font-size: calc(16px * var(--ts)); color: var(--text-light); cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: dialogPop 0.2s ease-out;
+}
+@media (max-width: 600px) {
+  .chat-panel, .chat-toast { top: calc(env(safe-area-inset-top, 0px) + 96px); left: 8px; width: calc(100vw - 16px); }
+}

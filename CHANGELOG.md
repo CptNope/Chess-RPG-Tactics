@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.67.0] - 2026-11-29
+
+### Added
+- **Text chat in online rooms.** Talk to the other players without leaving the game:
+  - **In the room**, a chat box under the seats.
+  - **In the match**, a **Chat** button in the top bar (or press **C**) opens a chat panel. New lines show briefly at the top left, and the button counts the ones you haven't read.
+  - Anyone who joins, or comes back after a drop, sees the last 50 lines. Chat carries on into a rematch.
+  - **Mute** hides what other players say, on this device only.
+- **C** is the chat key. It can be changed on the Controls screen like any other.
+
+### Developer
+- Protocol 2: `chat` from a browser; `chat` (one line) and `chatlog` (the history) from the room. The room cleans each line (one line of plain text, at most 200 characters), allows five lines in any ten seconds per player and keeps the last 50 in its state. A player over the limit is told in the chat itself (seat -1), so it never reads as a refused turn.
+- `src/ui/Chat.ts`: `ChatBox` (the lines and the box, the same element all the time you're in a room) and `ChatDock` (the match's panel, unread count and toast). Every line is set as text, never HTML.
+- 5 new tests (467 total). ADR 0071 and `docs/ONLINE_VERSUS.md` updated.
+
 ## [0.66.3] - 2026-11-29
 
 ### Added

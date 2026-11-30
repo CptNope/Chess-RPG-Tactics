@@ -19,7 +19,7 @@ import {
   buildVersusUnits, clockText, parseSetup, pickMap, pickWeather, sideKey, validateSetup, VERSUS_RULES, VersusSetup
 } from './Versus';
 import { normalizeTeam } from './Teams';
-import { ClientMsg, parseIntent, PROTOCOL, resolveAbility, SeatInfo, ServerMsg, toWire, TurnInfo, WireIntent } from './Online';
+import { CHAT_BURST, CHAT_KEEP, CHAT_WINDOW, ChatLine, cleanChat, ClientMsg, parseIntent, PROTOCOL, resolveAbility, SeatInfo, ServerMsg, toWire, TurnInfo, WireIntent } from './Online';
 import type { Unit } from './types';
 
 export interface Occupant {
@@ -62,6 +62,8 @@ export interface RoomState {
   host: string | null;
   phase: 'lobby' | 'match' | 'over';
   match?: MatchState;
+  /** Recent chat, oldest first (0.67.0). Kept through rematches. */
+  chat?: ChatLine[];
   createdAt: number;
   lastActive: number;
 }
@@ -87,6 +89,8 @@ export class RoomLogic {
   private pouches: Record<string, number>[] = [];
   private grid: BattleGrid | null = null;
   private take: () => number[] = () => [];
+  /** When each player last spoke, for the chat limit (not saved: it only needs the last few seconds). */
+  private said = new Map<string, number[]>();
 
   constructor(state: RoomState | null, code: string, version: string, private readonly now: () => number, private readonly random: () => number = Math.random) {
     this.state = state || { code, version, setup: defaultRoomSetup(), seats: [null, null], host: null, phase: 'lobby', createdAt: now(), lastActive: now() };
@@ -112,6 +116,7 @@ export class RoomLogic {
       o.connected = true;
       delete o.droppedAt;
       out.push(...this.welcome(o.token, back));
+      out.push(...this.chatlog(o.token));
       out.push(...this.presence());
       if (this.battle) out.push(...this.sendStart(o.token, back, true));
       return { token: o.token, out };
@@ -124,6 +129,7 @@ export class RoomLogic {
     s.setup.seats[seat].name = name;
     if (!s.host) s.host = token;
     out.push(...this.welcome(token, seat));
+    out.push(...this.chatlog(token));
     out.push(...this.lobbyAll());
     return { token, out };
   }
@@ -181,6 +187,7 @@ export class RoomLogic {
     const err = (message: string): Outbound[] => [{ to: token, msg: { t: 'error', message } }];
     switch (raw?.t) {
       case 'ping': return [{ to: token, msg: { t: 'pong' } }];
+      case 'chat': return seat < 0 ? [] : this.chat(token, seat, raw.text);
       case 'settings': {
         if (s.phase !== 'lobby') return err('The match has started.');
         if (!isHost) return err('Only the host changes the settings.');
@@ -592,6 +599,28 @@ export class RoomLogic {
   private presence(): Outbound[] {
     const seats = this.seatInfo();
     return this.state.seats.flatMap((o) => (o?.connected ? [{ to: o.token, msg: { t: 'presence', seats } as ServerMsg }] : []));
+  }
+
+  /** A line of chat (0.67.0): cleaned, limited to a few lines every few seconds, then to everyone here. */
+  private chat(token: string, seat: number, raw: unknown): Outbound[] {
+    const text = cleanChat(raw);
+    if (!text) return [];
+    const now = this.now();
+    const recent = (this.said.get(token) || []).filter((t) => now - t < CHAT_WINDOW);
+    // Told in the chat itself (seat -1 is the room), so it never reads as a refused turn
+    if (recent.length >= CHAT_BURST) return [{ to: token, msg: { t: 'chat', line: { seat: -1, name: '', text: 'Slow down: a few lines at a time.', at: now } } }];
+    recent.push(now);
+    this.said.set(token, recent);
+    const s = this.state;
+    const line: ChatLine = { seat, name: s.seats[seat]!.name, text, at: now };
+    s.chat = [...(s.chat || []), line].slice(-CHAT_KEEP);
+    return s.seats.flatMap((o) => (o?.connected ? [{ to: o.token, msg: { t: 'chat', line } as ServerMsg }] : []));
+  }
+
+  /** The room's recent chat for someone arriving, if there is any. */
+  private chatlog(token: string): Outbound[] {
+    const lines = this.state.chat || [];
+    return lines.length ? [{ to: token, msg: { t: 'chatlog', lines } }] : [];
   }
 
   private note(text: string): Outbound[] {

@@ -14,8 +14,29 @@ import type { VersusSetup } from './Versus';
 import { JobSystem } from './JobSystem';
 import { CONSUMABLES, consumableAbility } from '../data/consumables';
 
-/** Bumped when a message changes shape; the game's version must match the room's too. */
-export const PROTOCOL = 1;
+/** Bumped when a message changes shape; the game's version must match the room's too. 2: chat (0.67.0). */
+export const PROTOCOL = 2;
+
+/** A line of room chat (0.67.0): who said it (their seat and name then; seat -1 is the room itself) and when (epoch ms). */
+export interface ChatLine {
+  seat: number;
+  name: string;
+  text: string;
+  at: number;
+}
+
+/** The longest chat line, and how many lines a room keeps for people who join or come back. */
+export const CHAT_MAX = 200;
+export const CHAT_KEEP = 50;
+/** Each player may send this many lines in any window of this length (ms). */
+export const CHAT_BURST = 5;
+export const CHAT_WINDOW = 10_000;
+
+/** A chat line from a browser, cleaned up: plain text on one line, or '' when there's nothing to send. */
+export function cleanChat(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX).trim();
+}
 
 /** A turn sent over the wire: the ability by id (an item's id for supplies). */
 export interface WireIntent {
@@ -54,6 +75,8 @@ export type ClientMsg =
   | { t: 'rematch' }
   /** Host only: open a seat that someone holds, or turn an open seat over to the AI and back. */
   | { t: 'seat'; seat: number; action: 'kick' | 'ai' | 'open' }
+  /** A line of chat to everyone in the room (0.67.0). */
+  | { t: 'chat'; text: string }
   | { t: 'ping' };
 
 // --- room → browser --------------------------------------------------------
@@ -78,6 +101,10 @@ export type ServerMsg =
   | { t: 'end'; winner: string | null; seats: number[]; reason: string; snapshot: BattleSnapshot; seq: number }
   | { t: 'presence'; seats: SeatInfo[] }
   | { t: 'note'; text: string }
+  /** Someone said something (0.67.0). */
+  | { t: 'chat'; line: ChatLine }
+  /** The room's recent chat, sent to someone who joins or comes back. */
+  | { t: 'chatlog'; lines: ChatLine[] }
   | { t: 'error'; message: string; fatal?: boolean }
   | { t: 'pong' };
 
