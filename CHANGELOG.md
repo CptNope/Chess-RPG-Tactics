@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Discord** on the title screen, next to Source.
 
 ### Developer
-- `DISCORD_URL` and `DISCORD_VOICE_URL` in `src/platform.ts`. `body.online-match` is set for an online match, alongside `versus-match`. ADR 0071 and `docs/ONLINE_VERSUS.md` updated.
+- `DISCORD_URL` and `DISCORD_VOICE_URL` in `src/links.ts`. `body.online-match` is set for an online match, alongside `versus-match`. ADR 0071 and `docs/ONLINE_VERSUS.md` updated.
 
 ## [0.66.2] - 2026-11-29
 

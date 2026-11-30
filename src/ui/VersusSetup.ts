@@ -7,7 +7,7 @@
  * name or shared as a code.
  */
 import { h } from './dom';
-import { DISCORD_VOICE_URL } from '../platform';
+import { DISCORD_VOICE_URL } from '../links';
 
 /** A pixel microphone, drawn like the HUD's icons (0.66.3). */
 const MIC_ICON = '<svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="currentColor"><path d="M6 1h4v1h1v6h-1v1H6V8H5V2h1z M3 6h2v2h1v1h4V8h1V6h2v3h-1v1h-1v1H9v2h2v2H5v-2h2v-2H6v-1H5v-1H4V9H3z"/></g></svg>';

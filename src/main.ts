@@ -63,7 +63,8 @@ import type { PushResult } from './core/Knockback';
 import { BARRICADE_ROUNDS, canBuildAt, canShape, FIELDWORKS, FIELDWORKS_ROUNDS, tickWorks, WorkChange } from './core/Earthworks';
 import { bodyAt, raisableAt, settleFallenThralls, worksOnBodies } from './core/Necromancy';
 import { GroundChange, HAZARDS, HazardPulse, holdGoal, markGround, SCORCH_ROUNDS, tickGround, zoneHolder, zoneKeys } from './core/Hazards';
-import { ITCH_URL, SOURCE_URL, AUTHOR_URL, DISCORD_URL, DISCORD_VOICE_URL, canFullscreen, isFullscreen, toggleFullscreen, guardPageScroll, setupInstall } from './platform';
+import { DISCORD_URL, DISCORD_VOICE_URL } from './links';
+import { ITCH_URL, SOURCE_URL, AUTHOR_URL, canFullscreen, isFullscreen, toggleFullscreen, guardPageScroll, setupInstall } from './platform';
 import '@fontsource/press-start-2p/latin-400.css';
 import '@fontsource/vt323/latin-400.css';
 
