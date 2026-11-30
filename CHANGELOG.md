@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.66.2] - 2026-11-29
+
+### Changed
+- **Leaving a versus match asks first.**
+  - Online, **Quit to title** says that leaving forfeits the match and who plays on without you, and it works on anyone's turn, not only yours.
+  - In hot-seat, it says the match isn't saved.
+  - Its tooltip no longer talks about saves during a match.
+- **Load game** is hidden in the Menu during a versus match, like Save.
+
+### Fixed
+- **A rematch after the host leaves.** If the host left (or forfeited by leaving), nobody could call a rematch, yet the summary still said "The host can call a rematch." Now the first player still in the room becomes host, gets the Rematch button, and everyone is told who can call it.
+
+### Developer
+- `RoomLogic.passHost` at the end of a match and when someone leaves a finished one. ADR 0071 updated.
+- 3 new tests (462 total).
+
 ## [0.66.1] - 2026-11-29
 
 ### Changed

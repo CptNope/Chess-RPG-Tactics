@@ -263,6 +263,39 @@ describe('the match', () => {
     expect(t.last(t.b, 'lobby')).toMatchObject({ you: 1 });
   });
 
+  it('a host who forfeits by leaving hands the rematch to whoever is still here (0.66.2)', () => {
+    const t = seated();
+    t.send(t.a, { t: 'start' });
+    t.send(t.a, { t: 'forfeit' });
+    expect(t.last(t.b, 'end')).toMatchObject({ winner: 'side1', seats: [1] });
+    t.deliver(t.r.dropped(t.a));
+    const p = t.last(t.b, 'presence')!;
+    expect(p.seats.map((s) => [s.host, s.connected])).toEqual([[false, false], [true, true]]);
+    expect(t.last(t.b, 'note')!.text).toBe('Ana left the room. Ben can call a rematch.');
+    t.send(t.b, { t: 'rematch' });
+    expect(t.r.state.phase).toBe('lobby');
+    expect(t.last(t.b, 'lobby')).toMatchObject({ you: 1, host: true });
+  });
+
+  it('a host already gone when the match ends passes the rematch on at once', () => {
+    const t = seated({ grace: 0, afterGrace: 'forfeit' });
+    t.send(t.a, { t: 'start' });
+    t.deliver(t.r.dropped(t.a));
+    t.tick(1);
+    expect(t.last(t.b, 'end')).toMatchObject({ seats: [1] });
+    expect(t.last(t.b, 'presence')!.seats[1].host).toBe(true);
+    expect(t.last(t.b, 'note')!.text).toBe('Ben can call a rematch.');
+  });
+
+  it('a guest leaving after the match leaves the host as host', () => {
+    const t = seated({ level: 6 } as never);
+    t.send(t.a, { t: 'start' });
+    autoToEnd(t);
+    t.deliver(t.r.dropped(t.b));
+    expect(t.last(t.a, 'presence')!.seats[0].host).toBe(true);
+    expect(t.last(t.a, 'note')!.text).toBe('Ben left the room.');
+  });
+
   it('an empty room idles out', () => {
     const t = room();
     const a = t.hello('Ana');
