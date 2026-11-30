@@ -278,7 +278,7 @@ How it's deployed:
    - build command `npm run check`;
    - deploy command `npx wrangler deploy`.
 
-   Every push to `main` rebuilds and redeploys it, with no API token stored in GitHub. Its builds and logs are in the Cloudflare dashboard: Workers & Pages → chess-rpg-versus → Deployments.
+   Every push to `main` rebuilds and redeploys it, with no API token stored in GitHub. **Builds for Preview branches** are off (Settings → Builds → Previews Base): Cloudflare builds previews with `wrangler preview`, which refuses a Worker with Durable Objects, so every PR would show a failed check. PRs are still checked by the GitHub Action, which type-checks the server. Its builds and logs are in the Cloudflare dashboard: Workers & Pages → chess-rpg-versus → Deployments.
 2. **The game** reads the address from the repository variable `VERSUS_SERVER` (Settings → Secrets and variables → Actions → Variables). The Pages deploy builds it in, and so does the itch.io zip that deploy packages. After changing it, re-run **Deploy to GitHub Pages** and upload the new itch zip.
 3. **The GitHub Action** `.github/workflows/server.yml` is an alternative to Workers Builds and skips while there's no `CLOUDFLARE_API_TOKEN` secret. Don't turn on both: they would deploy the same Worker twice on every push.
 
