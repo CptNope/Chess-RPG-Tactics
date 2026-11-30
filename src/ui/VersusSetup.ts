@@ -151,6 +151,8 @@ export class VersusSetupScreen {
       send: (m: ClientMsg) => void;
       leave: () => void;
       invite: (code: string) => string;
+      /** The room's chat box (0.67.0): the same element all the time you're in the room. */
+      chat?: () => HTMLElement;
     };
   }) {}
 
@@ -619,6 +621,7 @@ export class VersusSetupScreen {
         h('button', { class: 'ws-btn', 'data-k': 'open-builder', onclick: () => { SoundFX.playMenuBlip(); this.view = 'teams'; this.builder.reset(); this.render(); } }, 'Team Builder…')),
       h('div', { class: 'vs-seats' }, ...s.seats.map((_, i) => this.seatCard(i))),
       s.seats.length > 2 ? h('p', { class: 'vs-blurb' }, allies ? 'Seats on the same side are allies: they can’t hurt each other, and share heals and buffs.' : 'Everyone for themselves. Give two seats the same side to make a team.') : null,
+      room && this.opts.online?.chat ? h('div', { class: 'vs-chat' }, h('span', { class: 'ws-label' }, 'Room chat'), this.opts.online.chat()) : null,
       room && this.note ? h('p', { class: 'vs-note', 'aria-live': 'polite' }, this.note) : null,
       h('div', { class: 'result-actions vs-actions' },
         h('p', { class: 'vs-problem', 'aria-live': 'polite' }, problem || ''),

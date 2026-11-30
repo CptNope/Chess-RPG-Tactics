@@ -27,6 +27,7 @@ A plan for **2 to 4 players battling each other online**. Each player brings the
 
 - **Turn timer.** The host picks one (30 s, 60 s, 2 min, or none for friends). When it runs out, that unit's turn plays on **AUTO**, the same planner as the AUTO button.
 - **Disconnects don't end the match.** A player who drops has a grace period to come back (the same link and browser rejoin their seat). Until then, or for good, AUTO plays their units. Empty seats can also be filled with AI before the match.
+- **Text chat** in the room and during the match (0.67.0): a box in the lobby, a Chat button and the **C** key in a match, the last 50 lines for anyone who joins or comes back, and Mute per device.
 - **Voice chat on Discord.** The game has no voice of its own. An online room, the Online screen and the Menu during an online match link to the Chess RPG Tactics voice channel on the Jeremy Anderson Tech Discord (`DISCORD_VOICE_URL` in `src/links.ts`, a permanent invite to that channel; 0.66.3).
 - **Hot-seat versus on one device** comes first, before anything goes online. It's useful by itself and proves the rules.
 
@@ -92,6 +93,7 @@ The **forecast** (hit %, damage) stays local. It's the same formula, so it shows
 | | `ready` / `settings` | ready flag; host only: mode, map, budget, timer, allowed team sources |
 | | `intent` | sequence number + move / act / wait / facing |
 | | `forfeit` | |
+| | `chat` | a line of text (0.67.0) |
 | Room → browser | `lobby` | seats, names, readiness, settings |
 | | `start` | map, starting units, turn order (the dice seed stays on the server) |
 | | `turn` | active unit, owner, deadline |
@@ -99,6 +101,7 @@ The **forecast** (hit %, damage) stays local. It's the same formula, so it shows
 | | `sync` | the full current state (for rejoining, or after a missed message) |
 | | `end` | winner(s), match summary |
 | | `error` | why an intent was refused (e.g. "out of range") |
+| | `chat` / `chatlog` | one line (seat, name, text, time), or the last 50 for someone joining or coming back (0.67.0) |
 
 The game version travels in `hello`. A room only accepts players on the same rules version, so a browser with an old cached build is told to reload.
 

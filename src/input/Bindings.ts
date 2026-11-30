@@ -10,7 +10,7 @@ export type KeyAction =
   | 'move' | 'act' | 'wait' | 'auto' | 'item'
   | 'panUp' | 'panLeft' | 'panDown' | 'panRight'
   | 'rotateLeft' | 'rotateRight' | 'zoomIn' | 'zoomOut' | 'recenter'
-  | 'team' | 'log' | 'help' | 'fullscreen';
+  | 'team' | 'log' | 'chat' | 'help' | 'fullscreen';
 
 /** Controller actions on buttons that can be moved. */
 export type PadButtonAction = Extract<PadAction, 'confirm' | 'cancel' | 'commands' | 'team' | 'rotateLeft' | 'rotateRight' | 'recenter' | 'menu' | 'help'>;
@@ -40,6 +40,7 @@ export const KEY_ACTIONS: { id: KeyAction; label: string }[] = [
   { id: 'recenter', label: 'Center on the active unit' },
   { id: 'team', label: 'Team' },
   { id: 'log', label: 'Battle log' },
+  { id: 'chat', label: 'Chat (online)' },
   { id: 'help', label: 'Controls' },
   { id: 'fullscreen', label: 'Fullscreen' }
 ];
@@ -61,7 +62,7 @@ export const DEFAULT_KEYS: Record<KeyAction, string[]> = {
   move: ['1'], act: ['2'], wait: ['3'], auto: ['4', 't'], item: ['5', 'i'],
   panUp: ['w'], panLeft: ['a'], panDown: ['s'], panRight: ['d'],
   rotateLeft: ['q'], rotateRight: ['e'], zoomIn: ['+', '='], zoomOut: ['-', '_'],
-  recenter: ['r', 'home'], team: ['j'], log: ['l'], help: ['h', '?'], fullscreen: ['f']
+  recenter: ['r', 'home'], team: ['j'], log: ['l'], chat: ['c'], help: ['h', '?'], fullscreen: ['f']
 };
 
 export const DEFAULT_PAD: Record<PadButtonAction, number> = {

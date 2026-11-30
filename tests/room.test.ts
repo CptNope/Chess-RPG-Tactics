@@ -305,3 +305,68 @@ describe('the match', () => {
     expect(t.r.expired()).toBe(true);
   });
 });
+
+describe('room chat (0.67.0)', () => {
+  it('a line reaches everyone in the room, with the speaker\'s seat and name', () => {
+    const t = room();
+    const a = t.hello('Ana');
+    const b = t.hello('Ben');
+    t.send(b, { t: 'chat', text: '  good   luck!  ' });
+    for (const who of [a, b]) {
+      const m = t.last(who, 'chat')!;
+      expect(m.line).toMatchObject({ seat: 1, name: 'Ben', text: 'good luck!' });
+    }
+  });
+
+  it('cleans lines: one line of plain text, cut to 200 characters, and empty ones dropped', () => {
+    const t = room();
+    const a = t.hello('Ana');
+    t.send(a, { t: 'chat', text: 'line one\nline two\u0007‮' });
+    expect(t.last(a, 'chat')!.line.text).toBe('line one line two');
+    t.send(a, { t: 'chat', text: 'x'.repeat(500) });
+    expect(t.last(a, 'chat')!.line.text).toHaveLength(200);
+    const before = t.all(a, 'chat').length;
+    t.send(a, { t: 'chat', text: '   ' });
+    t.send(a, { t: 'chat', text: 42 as unknown as string });
+    expect(t.all(a, 'chat')).toHaveLength(before);
+  });
+
+  it('a player who floods the chat is told to slow down, and only they hear it', () => {
+    const t = room();
+    const a = t.hello('Ana');
+    const b = t.hello('Ben');
+    for (let i = 0; i < 7; i++) t.send(a, { t: 'chat', text: `hi ${i}` });
+    expect(t.all(b, 'chat').map((m) => m.line.text)).toEqual(['hi 0', 'hi 1', 'hi 2', 'hi 3', 'hi 4']);
+    const told = t.last(a, 'chat')!.line;
+    expect(told.seat).toBe(-1);
+    expect(told.text).toMatch(/slow down/i);
+    // A few seconds later they can talk again
+    t.tick(10_001);
+    t.send(a, { t: 'chat', text: 'back' });
+    expect(t.last(b, 'chat')!.line.text).toBe('back');
+  });
+
+  it('someone who joins, or comes back mid-match, gets the recent chat', () => {
+    const t = seated();
+    t.send(t.a, { t: 'chat', text: 'ready when you are' });
+    const c = t.hello('Cy'); // a full two-seat room turns them away, so test the rejoin instead
+    expect(c).toBe('');
+    t.send(t.a, { t: 'start' });
+    t.deliver(t.r.dropped(t.b));
+    t.inbox[t.b] = [];
+    t.hello('Ben', t.b);
+    expect(t.last(t.b, 'chatlog')!.lines.map((l) => l.text)).toEqual(['ready when you are']);
+    // The room keeps the last 50 lines
+    for (let i = 0; i < 60; i++) { t.tick(3_000); t.send(t.a, { t: 'chat', text: `line ${i}` }); }
+    expect(t.r.state.chat).toHaveLength(50);
+    expect(t.r.state.chat!.at(-1)!.text).toBe('line 59');
+  });
+
+  it('a new player in the lobby sees what was said before they arrived', () => {
+    const t = room();
+    const a = t.hello('Ana');
+    t.send(a, { t: 'chat', text: 'anyone?' });
+    const b = t.hello('Ben');
+    expect(t.last(b, 'chatlog')!.lines).toMatchObject([{ seat: 0, name: 'Ana', text: 'anyone?' }]);
+  });
+});
