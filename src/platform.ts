@@ -10,6 +10,14 @@ export const PLAY_URL = 'https://cptnope.github.io/Chess-RPG-Tactics/';
 export const ITCH_URL = 'https://cptnope.itch.io/chess-rpg-tactics';
 export const SOURCE_URL = 'https://github.com/CptNope/Chess-RPG-Tactics';
 export const AUTHOR_URL = 'https://jeremyanderson.tech';
+/** The Jeremy Anderson Tech Discord: news, chat and a channel per game (0.66.3). */
+export const DISCORD_URL = 'https://discord.gg/eXWcYpUf4T';
+/**
+ * Voice chat for online versus (0.66.3): a permanent invite that opens the server's
+ * Chess RPG Tactics voice channel, for members and newcomers alike. The game has no voice of
+ * its own; players talk on Discord while they play.
+ */
+export const DISCORD_VOICE_URL = 'https://discord.gg/D99RD6V4zB';
 
 /** True inside itch.io's HTML5 embed (or the itch app). */
 export const ON_ITCH = /(^|\.)itch\.(zone|io)$/i.test(location.hostname);

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.66.3] - 2026-11-29
+
+### Added
+- **Voice chat on Discord for online versus.** The game has no voice of its own, so it links to the Chess RPG Tactics voice channel on the Jeremy Anderson Tech Discord, where players can talk while they play:
+  - **Voice on Discord** (with a pixel microphone) in an online room, next to **Copy invite link**.
+  - **Voice chat on Discord** in the Menu during an online match (hidden in hot-seat and the campaign).
+  - A line on the Online screen: "Want to talk while you play? Join the voice channel on Discord."
+  - The link is a permanent invite that opens the voice channel, so it works for people who aren't in the server yet.
+- **Discord** on the title screen, next to Source.
+
+### Developer
+- `DISCORD_URL` and `DISCORD_VOICE_URL` in `src/platform.ts`. `body.online-match` is set for an online match, alongside `versus-match`. ADR 0071 and `docs/ONLINE_VERSUS.md` updated.
+
 ## [0.66.2] - 2026-11-29
 
 ### Changed

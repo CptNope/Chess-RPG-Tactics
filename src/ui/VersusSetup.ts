@@ -7,6 +7,10 @@
  * name or shared as a code.
  */
 import { h } from './dom';
+import { DISCORD_VOICE_URL } from '../platform';
+
+/** A pixel microphone, drawn like the HUD's icons (0.66.3). */
+const MIC_ICON = '<svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="currentColor"><path d="M6 1h4v1h1v6h-1v1H6V8H5V2h1z M3 6h2v2h1v1h4V8h1V6h2v3h-1v1h-1v1H9v2h2v2H5v-2h2v-2H6v-1H5v-1H4V9H3z"/></g></svg>';
 import { SoundFX } from '../audio/SoundEffects';
 import { focusablesIn } from '../input/FocusNav';
 import { MAPS } from '../data/maps';
@@ -417,6 +421,16 @@ export class VersusSetupScreen {
     return h('p', { class: 'vs-occupant' + (info?.occupied && (info.ready || info.host) ? ' ok' : '') }, text);
   }
 
+  /** Voice chat (0.66.3): opens the game's voice channel on Discord in a new tab. With no text, a button with a microphone. */
+  private voiceLink(text?: string): HTMLAnchorElement {
+    const a = h('a', {
+      class: text ? 'vs-voice-link' : 'ws-btn vs-voice', 'data-k': 'voice', href: DISCORD_VOICE_URL, target: '_blank', rel: 'noopener',
+      title: 'Opens the Chess RPG Tactics voice channel on Discord, to talk with the other players'
+    }, text || 'Voice on Discord');
+    if (!text) a.insertAdjacentHTML('afterbegin', MIC_ICON);
+    return a;
+  }
+
   private btn(key: string, text: string, onclick: () => void, extra: Record<string, unknown> = {}): HTMLButtonElement {
     return h('button', { class: 'ws-btn', 'data-k': key, onclick, ...extra }, text);
   }
@@ -581,6 +595,7 @@ export class VersusSetupScreen {
             const link = this.opts.online!.invite(room.code);
             navigator.clipboard?.writeText(link).then(() => this.roomNote('Invite link copied: send it to your friends.'), () => this.roomNote(`Send your friends this link: ${link}`));
           }),
+          this.voiceLink(),
           this.btn('leave', 'Leave', () => { SoundFX.playMenuBlip(); this.opts.online!.leave(); }))
           : h('button', { class: 'ws-btn', 'data-k': 'back', onclick: () => { SoundFX.playMenuBlip(); this.opts.back(); } }, 'Back')),
       h('p', { class: 'vs-intro' }, room
@@ -666,7 +681,8 @@ export class VersusSetupScreen {
                     go(() => online!.join(code, e.name.trim()));
                   }
                 }, 'Join')))),
-          h('p', { class: 'vs-hint' }, 'Online turns are move, then act. Everyone needs the same version of the game: reload if the room says so.')),
+          h('p', { class: 'vs-hint' }, 'Online turns are move, then act. Everyone needs the same version of the game: reload if the room says so.'),
+          h('p', { class: 'vs-hint' }, 'Want to talk while you play? ', this.voiceLink('Join the voice channel on Discord'), ' (free; the game has no voice chat of its own).')),
       e.busy ? h('p', { class: 'vs-note' }, 'Connecting…') : null,
       e.error ? h('p', { class: 'vs-problem', role: 'alert' }, e.error) : null);
     this.el!.replaceChildren(win);

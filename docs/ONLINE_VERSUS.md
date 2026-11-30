@@ -27,6 +27,7 @@ A plan for **2 to 4 players battling each other online**. Each player brings the
 
 - **Turn timer.** The host picks one (30 s, 60 s, 2 min, or none for friends). When it runs out, that unit's turn plays on **AUTO**, the same planner as the AUTO button.
 - **Disconnects don't end the match.** A player who drops has a grace period to come back (the same link and browser rejoin their seat). Until then, or for good, AUTO plays their units. Empty seats can also be filled with AI before the match.
+- **Voice chat on Discord.** The game has no voice of its own. An online room, the Online screen and the Menu during an online match link to the Chess RPG Tactics voice channel on the Jeremy Anderson Tech Discord (`DISCORD_VOICE_URL` in `src/platform.ts`, a permanent invite to that channel; 0.66.3).
 - **Hot-seat versus on one device** comes first, before anything goes online. It's useful by itself and proves the rules.
 
 ---
