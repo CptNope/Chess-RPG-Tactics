@@ -1,7 +1,8 @@
-# Deploys the online versus server (server/, ADR 0071) to Cloudflare when main changes anything
-# it's built from. Needs the repository secret CLOUDFLARE_API_TOKEN (a token from the "Edit
-# Cloudflare Workers" template); add CLOUDFLARE_ACCOUNT_ID too if the token can reach more than
-# one account. Without the token this job skips. See docs/ONLINE_VERSUS.md, "Turning it on".
+# An alternative way to deploy the online versus server (server/, ADR 0071). The live server is
+# deployed by Cloudflare Workers Builds instead, connected to this repo in the Cloudflare
+# dashboard, so this job skips: it needs the repository secret CLOUDFLARE_API_TOKEN (a token from
+# the "Edit Cloudflare Workers" template), which isn't set. Don't set it while Workers Builds is
+# connected, or every push deploys the Worker twice. See docs/ONLINE_VERSUS.md, "Turning it on".
 name: Deploy the versus server
 
 on:

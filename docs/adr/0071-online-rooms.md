@@ -1,7 +1,7 @@
 # ADR 0071: Online rooms
 
 ## Status
-Accepted (0.66.0, 2026-11-29). Ships V3 and V4 of [ONLINE_VERSUS.md](../ONLINE_VERSUS.md) together. It's live once the server is deployed (see that page, "Turning it on").
+Accepted (0.66.0, 2026-11-29). Ships V3 and V4 of [ONLINE_VERSUS.md](../ONLINE_VERSUS.md) together. Live since 2026-11-29 at `chess-rpg-versus.jca2016satx.workers.dev`, deployed by Cloudflare Workers Builds (see that page, "Turning it on").
 
 ## Context
 - The person asked for online versus for 2–4 players on Cloudflare, with "as many settings as possible" decided by the host.
