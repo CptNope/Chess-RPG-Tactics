@@ -59,6 +59,8 @@ Players choose only their own name and team (a preset, a built team, or their ca
 
 **Leaving mid-match:** Quit to title asks first, since leaving an online match forfeits it (0.66.2). It can be used on anyone's turn, because the room plays on without you. A hot-seat match asks too, because it isn't saved.
 
+**Voice chat:** the game has none of its own. The room, the Online screen and the Menu during an online match link to the Chess RPG Tactics voice channel on the Jeremy Anderson Tech Discord, with a permanent invite that works for people who aren't in the server yet (0.66.3). Building voice into the game (WebRTC between players, with a TURN relay) or making the game a Discord Activity are bigger steps, left for later.
+
 **Versions.**
 - The browser's game version and protocol must match the room's; an old cached build is told to reload.
 - `.github/workflows/server.yml` deploys the server from the same commit as the Pages build, once `CLOUDFLARE_API_TOKEN` is set.

@@ -2171,6 +2171,8 @@ html[data-input="gamepad"] .title-hint .hint-gamepad { display: inline; }
   text-align: center;
 }
 #system-menu .menu-link:hover, #system-menu .menu-link:focus-visible { background: var(--btn-bg-hover); }
+/* Voice chat on Discord: only in an online match (0.66.3) */
+#system-menu #btn-voice { display: none; }
 @media (max-height: 520px) {
   .title-card { gap: 10px; }
   .title-logo-main { font-size: 36px; }
@@ -2536,6 +2538,11 @@ body.workshop-open #weather-badge { display: none; }
 .vs-more-wrap.open { padding: 10px; border: 1px dashed var(--panel-border); border-radius: 3px; }
 .vs-more { align-self: flex-start; }
 .vs-hint { font-family: var(--font-retro); font-size: calc(15px * var(--ts)); color: var(--text-muted); }
+/* Voice chat on Discord (0.66.3): a link that looks like the room's buttons, or an inline link */
+a.ws-btn.vs-voice { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+body.online-match #system-menu #btn-voice { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.vs-voice-link { color: var(--gold); text-decoration: none; border-bottom: 1px dotted currentColor; }
+.vs-voice-link:hover, .vs-voice-link:focus-visible { color: var(--text-light); }
 .vs-bans { display: flex; flex-wrap: wrap; gap: 4px; }
 .vs-ban.banned { background: #2a0f14; border-color: #b91c1c; color: #fca5a5; text-decoration: line-through; }
 

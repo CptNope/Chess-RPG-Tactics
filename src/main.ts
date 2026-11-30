@@ -63,6 +63,7 @@ import type { PushResult } from './core/Knockback';
 import { BARRICADE_ROUNDS, canBuildAt, canShape, FIELDWORKS, FIELDWORKS_ROUNDS, tickWorks, WorkChange } from './core/Earthworks';
 import { bodyAt, raisableAt, settleFallenThralls, worksOnBodies } from './core/Necromancy';
 import { GroundChange, HAZARDS, HazardPulse, holdGoal, markGround, SCORCH_ROUNDS, tickGround, zoneHolder, zoneKeys } from './core/Hazards';
+import { DISCORD_URL, DISCORD_VOICE_URL } from './links';
 import { ITCH_URL, SOURCE_URL, AUTHOR_URL, canFullscreen, isFullscreen, toggleFullscreen, guardPageScroll, setupInstall } from './platform';
 import '@fontsource/press-start-2p/latin-400.css';
 import '@fontsource/vt323/latin-400.css';
@@ -2411,7 +2412,7 @@ class TacticsGame {
     }
     document.getElementById('title-new')!.textContent = 'New Game';
     document.getElementById('title-version')!.textContent = `v${__APP_VERSION__}`;
-    for (const [id, url] of [['title-support', ITCH_URL], ['btn-support', ITCH_URL], ['title-source', SOURCE_URL], ['title-author', AUTHOR_URL]]) {
+    for (const [id, url] of [['title-support', ITCH_URL], ['btn-support', ITCH_URL], ['title-source', SOURCE_URL], ['title-author', AUTHOR_URL], ['title-discord', DISCORD_URL], ['btn-voice', DISCORD_VOICE_URL]]) {
       (document.getElementById(id) as HTMLAnchorElement).href = url;
     }
 
@@ -2725,6 +2726,8 @@ class TacticsGame {
     this.battleOver = false;
     this.ui.seatNames = setup.seats.map((s) => s.name);
     document.body.classList.add('versus-match');
+    // Online, the Menu offers voice chat on Discord (0.66.3)
+    document.body.classList.toggle('online-match', !!this.online);
     document.getElementById('btn-title')?.setAttribute('title', 'Leave this match for the title screen (online, that forfeits it)');
     this.ui.setMapSelection(mapId);
     this.scene.setCallMarkers([]);
@@ -2747,7 +2750,7 @@ class TacticsGame {
     this.versusPouches = [];
     this.handedTo = null;
     this.ui.seatNames = [];
-    document.body.classList.remove('versus-match');
+    document.body.classList.remove('versus-match', 'online-match');
     document.getElementById('btn-title')?.setAttribute('title', 'Leave this battle for the title screen (your last save is kept)');
   }
 
