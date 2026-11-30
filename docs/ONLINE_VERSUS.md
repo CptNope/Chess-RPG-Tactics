@@ -6,7 +6,7 @@ A plan for **2 to 4 players battling each other online**. Each player brings the
 > - Hot-seat versus shipped in 0.62 ([ADR 0067](adr/0067-hot-seat-versus.md)), on the engine groundwork from 0.41 and 0.44.
 > - Rule sets (0.63, [ADR 0068](adr/0068-versus-rule-sets.md)) and the Team Builder (0.64, [ADR 0069](adr/0069-team-builder.md)) complete V2.
 > - The turn clock and online groundwork came in 0.65 ([ADR 0070](adr/0070-turn-clock-and-online-groundwork.md)).
-> - Online rooms for 2–4 players came in 0.66 ([ADR 0071](adr/0071-online-rooms.md)). They go live once the server is deployed: see [Turning it on](#turning-it-on). This page is a proposal; once a part ships, its design decision becomes an ADR and this page is updated.
+> - Online rooms for 2–4 players came in 0.66 ([ADR 0071](adr/0071-online-rooms.md)). They went live on 2026-11-29: see [Turning it on](#turning-it-on). This page is a proposal; once a part ships, its design decision becomes an ADR and this page is updated.
 
 ---
 
@@ -254,7 +254,7 @@ flowchart LR
 - **What's needed:**
   - A Cloudflare account, free to start.
   - One Worker plus one Durable Object class with the **SQLite backend**, which is available on the Workers Free plan.
-  - A `CLOUDFLARE_API_TOKEN` secret in the GitHub repo so the deploy Action can publish the server.
+  - Cloudflare Workers Builds connected to the repo, which deploys the server on every push to `main` (no token in GitHub).
 - **Address:** `chess-rpg-versus.<account>.workers.dev` to start, or a subdomain like `versus.jeremyanderson.tech` if that domain's DNS moves to Cloudflare.
 - **Free plan limits** (per day, reset at 00:00 UTC):
   - 100,000 Durable Object requests.
@@ -269,15 +269,22 @@ flowchart LR
 
 ### Turning it on
 
-Online play needs the server deployed once, plus the game told where it is. Everything else is automatic from then on.
+Online play is live (2026-11-29) at `https://chess-rpg-versus.jca2016satx.workers.dev` (`/health` answers `ok <version>`).
 
-1. **A Cloudflare account** (free): [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up). Open **Workers & Pages** once, so the account gets its `<you>.workers.dev` subdomain.
-2. **An API token:** My Profile → API Tokens → Create Token → the **Edit Cloudflare Workers** template → your account → Create. Copy it.
-3. **GitHub:** the repo → Settings → Secrets and variables → Actions.
-   - Add the secret `CLOUDFLARE_API_TOKEN` with the token.
-   - Add `CLOUDFLARE_ACCOUNT_ID` too if the token can reach more than one account.
-4. **Deploy:** run **Deploy the versus server** (Actions tab → Run workflow), or push to main. The log ends with the server's address, `https://chess-rpg-versus.<you>.workers.dev`.
-5. **Tell the game:** add the repository variable (Variables tab) `VERSUS_SERVER` with that address, then re-run the Pages deploy. The Online button works from then on, on GitHub Pages and on the itch.io build the same workflow uploads.
+How it's deployed:
+
+1. **Cloudflare Workers Builds** watches this repo. The Worker `chess-rpg-versus` is connected to `CptNope/Chess-RPG-Tactics` with:
+   - root directory `/server`;
+   - build command `npm run check`;
+   - deploy command `npx wrangler deploy`.
+
+   Every push to `main` rebuilds and redeploys it, with no API token stored in GitHub. Its builds and logs are in the Cloudflare dashboard: Workers & Pages → chess-rpg-versus → Deployments.
+2. **The game** reads the address from the repository variable `VERSUS_SERVER` (Settings → Secrets and variables → Actions → Variables). The Pages deploy builds it in, and so does the itch.io zip that deploy packages. After changing it, re-run **Deploy to GitHub Pages** and upload the new itch zip.
+3. **The GitHub Action** `.github/workflows/server.yml` is an alternative to Workers Builds and skips while there's no `CLOUDFLARE_API_TOKEN` secret. Don't turn on both: they would deploy the same Worker twice on every push.
+
+To set it up from scratch on another account:
+- Workers & Pages → Create → **Continue with GitHub** → this repo, with the settings above.
+- Then set `VERSUS_SERVER` to the address the first build prints.
 
 To try it locally: `cd server && npm install && npm run dev`, then open the game with `?server=http://localhost:8787`.
 
@@ -299,6 +306,6 @@ To try it locally: `cd server && npm install && npm run dev`, then open the game
 
 ## 8. Open questions
 
-1. **Cloudflare account and domain** (when V3 starts): use `workers.dev` to start, or put `jeremyanderson.tech`'s DNS on Cloudflare for `versus.jeremyanderson.tech`?
+1. **Domain:** the server is on `workers.dev` for now. `versus.jeremyanderson.tech` is possible later: that domain is already on Cloudflare, so it's a custom domain on the Worker plus adding it to `ALLOWED_ORIGINS` if needed.
 2. **Default rule set:** 4 units, level 8, 1,500 JP each, 3,000 gil is a first guess. Hot-seat play will settle it.
 3. **Preset teams:** about eight, themed by the campaign's factions (Thornwood bandits, Mire cultists, Night raiders, the Pale Heir's court …)?

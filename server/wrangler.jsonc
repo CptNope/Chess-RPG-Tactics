@@ -1,5 +1,6 @@
-// The online versus server (ADR 0071). Deployed by .github/workflows/server.yml once the
-// CLOUDFLARE_API_TOKEN secret is set; `npm run dev` runs it locally on port 8787.
+// The online versus server (ADR 0071), live at https://chess-rpg-versus.jca2016satx.workers.dev.
+// Cloudflare Workers Builds deploys it on every push to main (root directory /server);
+// `npm run dev` runs it locally on port 8787.
 {
   "name": "chess-rpg-versus",
   "main": "src/index.ts",
